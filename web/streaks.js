@@ -123,7 +123,7 @@ function creditBestBilled({films, viewings}, positions, joins, role) {
 // join. The longest chain to a film may then be a dead end, having used up somebody a later
 // link needs, so a shorter or equal one is kept too if it has spent something less. A long
 // marathon of one franchise can pile up millions of those, so only the most promising stay.
-// Past that limit the chain found may fall a film or so short of the longest.
+// Past that limit the chain found may fall short of the longest, usually by a film at most.
 const MAX_RIVALS = 200;
 function chains(data, opts, {min = 3, limit = 12} = {}) {
   const {noRepeat = false} = opts;
