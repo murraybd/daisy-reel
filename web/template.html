@@ -31,6 +31,7 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:650}
 .chain li:nth-child(even) .film{clip-path:polygon(2% 0,100% 7%,97% 100%,0 94%)}
 .film small,.unit small{display:block;font-weight:400;font-size:13px;opacity:.85}
 .join{padding:0 10px;font-weight:650;font-size:15px;line-height:1.15;max-width:170px;text-align:center;border-bottom:3px solid;margin-inline:-2px}
+.join a,.who a,.cross b a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}:is(.join,.who,.cross b) a:hover{text-decoration-thickness:3px}a:focus-visible{outline:2px solid;outline-offset:2px}
 .join details{font-weight:400;font-size:14px;line-height:1.35}.join summary{cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px}.join summary:focus-visible{outline:2px solid}
 .tools{display:flex;flex-wrap:wrap;gap:12px;margin-block:18px}
 input[type=search],select,button{font:inherit;min-height:44px;padding:8px 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
@@ -72,8 +73,8 @@ footer{color:var(--soft);font-size:14px}
       <label><input type="radio" name="series" id="s-show" value="show">Show series</label></div></fieldset>
     <fieldset><legend>Other films allowed in between</legend><div class="opts" id="gaps"></div></fieldset>
     <fieldset><legend>Same actor twice in a chain</legend><div class="opts" id="repeat">
-      <label><input type="radio" name="repeat" id="r-allow" value="allow">Allow repeats</label>
-      <label><input type="radio" name="repeat" id="r-never" value="never">No repeats</label></div></fieldset>
+      <label><input type="radio" name="repeat" id="r-never" value="never">No repeats</label>
+      <label><input type="radio" name="repeat" id="r-allow" value="allow">Allow repeats</label></div></fieldset>
   </div>
   <ol class="chain" id="top"></ol>
 </section>
@@ -100,7 +101,7 @@ footer{color:var(--soft);font-size:14px}
 </section>
 <section class="band" id="morewrap">
   <h2>More chains</h2>
-  <p>Each film shares an actor with the next one. The actor can change at every step. Where two films share several actors, open “more actors” to see them all.</p>
+  <p>Each film shares an actor with the next one. The actor can change at every step. Where two films share several actors, open “more actors” to see them all. Names link to IMDb, or to Wikidata if IMDb doesn’t have them.</p>
   <div class="more small" id="more"></div>
 </section>
 <footer class="band"><p id="foot"></p></footer>

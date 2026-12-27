@@ -21,8 +21,10 @@ Three controls change the results as you click:
 - **Hide series / Show series.** Of course the Avengers films share actors. Hiding series
   leaves the links you might not have spotted.
 - **Other films allowed in between.** 0 means back to back. Higher numbers find looser links.
-- **Allow repeats / No repeats.** With no repeats, every link in a chain is a different actor, so
+- **No repeats / Allow repeats.** With no repeats, which is the default, every link in a chain is a different actor, so
   one busy actor can't carry the whole chain.
+
+Not sure who somebody is? Every name links to their IMDb page, or to Wikidata if IMDb has none.
 
 Days between viewings never matter, only the films in between.
 

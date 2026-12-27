@@ -11,10 +11,14 @@ const filmAt = p => films[viewings[p][0]];
 const between = ps => ps.length > 1 && viewings[ps[0]][1] !== viewings[ps.at(-1)][1]
   ? `${day(viewings[ps[0]][1])} to ${day(viewings[ps.at(-1)][1])}` : day(viewings[ps[0]][1]);
 const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ") + (ids.length > max ? ` and ${plural(ids.length - max, "more actor")}` : "");
+// People are keyed by IMDb id, or by Wikidata id where IMDb has none
+const who = id => `<a href="${/^nm\d+$/.test(id) ? "https://www.imdb.com/name/" : "https://www.wikidata.org/wiki/"}${
+  encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(people[id])}</a>`;
+const linked = (ids, max) => ids.slice(0, max).map(who).join(", ") + (ids.length > max ? ` and ${plural(ids.length - max, "more actor")}` : "");
 const dayGroups = byDay(viewings);
 const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12, CROSS_GAP = 10;
 
-let state = {series: "hide", gap: 1, repeat: "allow", sort: "long"};
+let state = {series: "hide", gap: 1, repeats: "never", sort: "long"};
 try { state = {...state, ...JSON.parse(localStorage.getItem("daisy-reel") || "{}")}; } catch {}
 if (!GAPS.includes(state.gap)) state.gap = 1;
 let streaks = [], arcs = [], showAll = false;
@@ -22,12 +26,12 @@ let streaks = [], arcs = [], showAll = false;
 $("gaps").innerHTML = GAPS.map(g => `<label><input type="radio" name="gap" id="g-${g}" value="${g}">${g}</label>`).join("");
 $(state.series === "show" ? "s-show" : "s-hide").checked = true;
 $("g-" + state.gap).checked = true;
-$(state.repeat === "never" ? "r-never" : "r-allow").checked = true;
+$(state.repeats === "allow" ? "r-allow" : "r-never").checked = true;
 $("sort").value = state.sort;
 
-const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<div class="join">${esc(people[c.joins[i - 1][0]])}${
+const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<div class="join">${who(c.joins[i - 1][0])}${
   c.joins[i - 1].length > 1 ? `<details><summary>and ${plural(c.joins[i - 1].length - 1, "more actor")}</summary>${
-    c.joins[i - 1].slice(1).map(p => esc(people[p])).join("<br>")}</details>` : ""}</div>` : ""}<span class="film">${
+    c.joins[i - 1].slice(1).map(who).join("<br>")}</details>` : ""}</div>` : ""}<span class="film">${
   esc(filmAt(p).title)}<small>${day(viewings[p][1])}</small></span></li>`).join("");
 
 function drawRows() {
@@ -44,7 +48,7 @@ function drawRows() {
     const part = f => ((films[f].credits.cast || []).find(c => c[0] === s.people[0]) || [])[1];
     const units = s.groups.map(g => `<span class="unit">${g.map(f => esc(films[f].title)).join(" / ")}${
       s.people.length === 1 && g.length === 1 && part(g[0]) ? `<small>as ${esc(part(g[0]))}</small>` : ""}</span>`).join("");
-    return `<li><span class="count">${s.length}</span><span class="who">${esc(named(s.people, 4))}<small>${
+    return `<li><span class="count">${s.length}</span><span class="who">${linked(s.people, 4)}<small>${
       between(s.positions)}</small></span><div><div class="strip" aria-hidden="true">${strip}</div><div class="units">${units}</div></div></li>`;
   }).join("");
   const hint = state.gap < GAPS.at(-1) ? " Try allowing more films in between." : "";
@@ -64,7 +68,7 @@ function drawCrossings() {
   const list = crossings(data, {gap: CROSS_GAP, hideSeries: state.series === "hide"});
   const card = (at, jobs) => `<span class="film"><em>${esc(did(jobs))}</em>${esc(filmAt(at).title)}<small>${day(viewings[at][1])}</small></span>`;
   $("crosswrap").hidden = !list.length;
-  $("cross").innerHTML = list.map(c => `<li><b>${esc(people[c.person])}</b><div>${card(c.from, c.before)}<span class="then">then</span>${card(c.to, c.after)}</div></li>`).join("");
+  $("cross").innerHTML = list.map(c => `<li><b>${who(c.person)}</b><div>${card(c.from, c.before)}<span class="then">then</span>${card(c.to, c.after)}</div></li>`).join("");
 }
 
 function drawMap() {
@@ -117,7 +121,7 @@ function update() {
   try { localStorage.setItem("daisy-reel", JSON.stringify(state)); } catch {}
   streaks = personStreaks(data, opts);
   arcs = links(data, opts);
-  const noRepeat = state.repeat === "never";
+  const noRepeat = state.repeats !== "allow";
   const [best, ...rest] = chains(data, {...opts, noRepeat}, {min: 2});
   const others = rest.filter(c => c.length > 2);
   $("title").textContent = best ? `${best.length} films in a chain, each sharing an actor with the next` : "No links with these settings";
@@ -139,7 +143,7 @@ function update() {
 
 $("series").addEventListener("change", e => { state.series = e.target.value; update(); });
 $("gaps").addEventListener("change", e => { state.gap = +e.target.value; update(); });
-$("repeat").addEventListener("change", e => { state.repeat = e.target.value; update(); });
+$("repeat").addEventListener("change", e => { state.repeats = e.target.value; update(); });
 $("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
 $("find").addEventListener("input", () => { showAll = false; drawRows(); });
 $("all").addEventListener("click", () => { showAll = !showAll; drawRows(); });
