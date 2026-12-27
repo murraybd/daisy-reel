@@ -86,6 +86,36 @@ function links({films, viewings}, {gap, hideSeries, role = "cast"}) {
   return out;
 }
 
+// The search for a chain without repeats favours people who are no use anywhere else, which
+// means bit parts. The films are settled by now, so credit each link to the best-billed person
+// both films share, as long as every later link can still have somebody of its own.
+function creditBestBilled({films, viewings}, positions, joins, role) {
+  const billing = at => new Map((films[viewings[at][0]].credits[role] || []).map(([person], i) => [person, i]));
+  const ranked = joins.map((people, i) => {
+    const a = billing(positions[i]), b = billing(positions[i + 1]);
+    return [...people].sort((x, y) => a.get(x) + b.get(x) - a.get(y) - b.get(y));
+  });
+  // Can links i onwards each get a different person? (bipartite matching)
+  const canFill = (i, taken) => {
+    const holder = new Map();
+    const seat = (link, tried) => ranked[link].some(person => {
+      if (taken.has(person) || tried.has(person)) return false;
+      tried.add(person);
+      if (holder.has(person) && !seat(holder.get(person), tried)) return false;
+      holder.set(person, link);
+      return true;
+    });
+    for (let link = i; link < ranked.length; link++) if (!seat(link, new Set())) return false;
+    return true;
+  };
+  const taken = new Set();
+  return ranked.map((people, i) => {
+    const pick = people.find(person => !taken.has(person) && canFill(i + 1, new Set(taken).add(person)));
+    taken.add(pick);
+    return [pick, ...people.filter(person => person !== pick)];
+  });
+}
+
 // Runs where each film shares somebody with the next, not always the same person.
 // Films watched on the same day may link in either order. Takes the longest, removes its viewings, repeats. Films never repeat in a chain.
 //
@@ -156,7 +186,7 @@ function chains(data, opts, {min = 3, limit = 12} = {}) {
       if (n.join) joins.unshift(n.join);
       used.add(n.at);
     }
-    out.push({positions, joins, length: top.length});
+    out.push({positions, joins: noRepeat ? creditBestBilled(data, positions, joins, opts.role || "cast") : joins, length: top.length});
   }
   return out;
 }

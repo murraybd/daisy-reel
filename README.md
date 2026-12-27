@@ -92,7 +92,8 @@ found in the browser by `web/streaks.js`, which is why the controls respond inst
 - A chain never uses the same film twice. The page finds the longest chain, sets its films
   aside, then looks for the next longest.
 - With no repeats, the page picks who makes each link so that the chain runs as long as possible,
-  saving an actor for later if only they can make a later link. The other actors two films share are
+  saving an actor for later if only they can make a later link. Otherwise the best-billed actor gets
+  the credit. The other actors two films share are
   still listed, and may show up more than once. In a long marathon of one franchise there are too many
   combinations to try them all, so the chain can fall a film or so short of the longest.
 - Switched-job links look up to 10 films apart, because they are rare. They leave out pairs where

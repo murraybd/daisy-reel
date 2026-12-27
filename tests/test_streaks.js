@@ -74,6 +74,12 @@ test("without repeats, an actor is saved for the link only they can make", () =>
   assert.deepEqual(c.positions, [0, 1, 2]);
   assert.deepEqual(c.joins, [["y", "x"], ["x"]]); // whoever makes the link comes first
 });
+test("without repeats, the best-billed actor gets the credit unless a later link needs them", () => {
+  // big is billed first in both films and nobody needs them later, so not the bit part
+  assert.deepEqual(unique(diary("A:big,bit", "B:big,bit,w", "C:w")).joins, [["big", "bit"], ["w"]]);
+  // Here only big can make the second link, so the first goes to the next in line
+  assert.deepEqual(unique(diary("A:big,mid,bit", "B:big,mid,bit", "C:big")).joins, [["mid", "big", "bit"], ["big"]]);
+});
 test("without repeats, a shorter start wins if it leaves an actor free", () => {
   // Getting to C through B spends x, the only way on to D; starting nearer keeps x
   assert.deepEqual(unique(diary("A:x", "B:x,z", "C:z,x", "D:x,w", "E:w")).positions, [1, 2, 3, 4]);
