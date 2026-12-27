@@ -88,9 +88,18 @@ test("without repeats, same-day films can still chain in either order", () => {
   assert.deepEqual(unique(onDays(diary("A:x", "B:y,z", "C:x,y", "D:z"), 1, 2, 2, 3)).positions, [0, 2, 1, 3]);
 });
 test("without repeats, a long marathon stays fast", () => {
-  const cast = i => Array.from({length: 12}, (_, k) => "p" + (i * 7 + k * k * 5) % 40).join();
-  const d = diary(...Array.from({length: 35}, (_, i) => `F${i}:${cast(i)}`));
-  const start = Date.now(), c = unique(d, 10);
+  // 12 different actors a film from a pool of 40, enough overlap to hit the MAX_RIVALS limit
+  let seed = 5;
+  const random = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+  const cast = () => {
+    const picked = new Set();
+    while (picked.size < 12) picked.add("p" + random(40));
+    return [...picked].join();
+  };
+  const d = diary(...Array.from({length: 35}, (_, i) => `F${i}:${cast()}`));
+  assert.ok(d.films.every(f => new Set(f.credits.cast.map(c => c[0])).size === 12));
+  const start = Date.now(), c = unique(d, 3);
+  assert.ok(c.length > 25);
   assert.equal(new Set(c.joins.map(j => j[0])).size, c.length - 1);
   assert.ok(Date.now() - start < 5000);
 });
