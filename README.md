@@ -24,7 +24,8 @@ Three controls change the results as you click:
 - **No repeats / Allow repeats.** With no repeats, which is the default, every link in a chain is a different actor, so
   one busy actor can't carry the whole chain.
 
-Not sure who somebody is? Every name links to their IMDb page, or to Wikidata if IMDb has none.
+Film titles link to Letterboxd. Not sure who somebody is? Every name links to their IMDb page, or
+to Wikidata if IMDb has none.
 
 Days between viewings never matter, only the films in between.
 

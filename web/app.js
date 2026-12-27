@@ -11,6 +11,9 @@ const filmAt = p => films[viewings[p][0]];
 const between = ps => ps.length > 1 && viewings[ps[0]][1] !== viewings[ps.at(-1)][1]
   ? `${day(viewings[ps[0]][1])} to ${day(viewings[ps.at(-1)][1])}` : day(viewings[ps[0]][1]);
 const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ") + (ids.length > max ? ` and ${plural(ids.length - max, "more actor")}` : "");
+const titled = film => film.slug
+  ? `<a href="https://letterboxd.com/film/${encodeURIComponent(film.slug)}/" target="_blank" rel="noopener">${esc(film.title)}</a>`
+  : esc(film.title);
 // People are keyed by IMDb id, or by Wikidata id where IMDb has none
 const who = id => `<a href="${/^nm\d+$/.test(id) ? "https://www.imdb.com/name/" : "https://www.wikidata.org/wiki/"}${
   encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(people[id])}</a>`;
@@ -32,7 +35,7 @@ $("sort").value = state.sort;
 const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<div class="join">${who(c.joins[i - 1][0])}${
   c.joins[i - 1].length > 1 ? `<details><summary>and ${plural(c.joins[i - 1].length - 1, "more actor")}</summary>${
     c.joins[i - 1].slice(1).map(who).join("<br>")}</details>` : ""}</div>` : ""}<span class="film">${
-  esc(filmAt(p).title)}<small>${day(viewings[p][1])}</small></span></li>`).join("");
+  titled(filmAt(p))}<small>${day(viewings[p][1])}</small></span></li>`).join("");
 
 function drawRows() {
   const q = $("find").value.trim().toLowerCase();
@@ -46,7 +49,7 @@ function drawRows() {
       .filter(p => on.has(p) || !near.has(p)) // same-day films are not "in between"
       .map(p => `<i class="${on.has(p) ? "" : "no"}" title="${esc(filmAt(p).title)}"></i>`).join("");
     const part = f => ((films[f].credits.cast || []).find(c => c[0] === s.people[0]) || [])[1];
-    const units = s.groups.map(g => `<span class="unit">${g.map(f => esc(films[f].title)).join(" / ")}${
+    const units = s.groups.map(g => `<span class="unit">${g.map(f => titled(films[f])).join(" / ")}${
       s.people.length === 1 && g.length === 1 && part(g[0]) ? `<small>as ${esc(part(g[0]))}</small>` : ""}</span>`).join("");
     return `<li><span class="count">${s.length}</span><span class="who">${linked(s.people, 4)}<small>${
       between(s.positions)}</small></span><div><div class="strip" aria-hidden="true">${strip}</div><div class="units">${units}</div></div></li>`;
@@ -66,7 +69,7 @@ const did = jobs => {
 };
 function drawCrossings() {
   const list = crossings(data, {gap: CROSS_GAP, hideSeries: state.series === "hide"});
-  const card = (at, jobs) => `<span class="film"><em>${esc(did(jobs))}</em>${esc(filmAt(at).title)}<small>${day(viewings[at][1])}</small></span>`;
+  const card = (at, jobs) => `<span class="film"><em>${esc(did(jobs))}</em>${titled(filmAt(at))}<small>${day(viewings[at][1])}</small></span>`;
   $("crosswrap").hidden = !list.length;
   $("cross").innerHTML = list.map(c => `<li><b>${who(c.person)}</b><div>${card(c.from, c.before)}<span class="then">then</span>${card(c.to, c.after)}</div></li>`).join("");
 }

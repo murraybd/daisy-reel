@@ -30,9 +30,9 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:650}
 .film{background:var(--black);color:#fff;padding:14px 20px;max-width:230px;font-weight:650;line-height:1.2;clip-path:polygon(0 6%,98% 0,100% 95%,3% 100%)}
 .chain li:nth-child(even) .film{clip-path:polygon(2% 0,100% 7%,97% 100%,0 94%)}
 .film small,.unit small{display:block;font-weight:400;font-size:13px;opacity:.85}
-.join{padding:0 10px;font-weight:650;font-size:15px;line-height:1.15;max-width:170px;text-align:center;border-bottom:3px solid;margin-inline:-2px}
-.join a,.who a,.cross b a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}:is(.join,.who,.cross b) a:hover{text-decoration-thickness:3px}a:focus-visible{outline:2px solid;outline-offset:2px}
-.join details{font-weight:400;font-size:14px;line-height:1.35}.join summary{cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px}.join summary:focus-visible{outline:2px solid}
+.join{padding:0 10px 7px;font-weight:650;font-size:15px;line-height:1.15;max-width:170px;text-align:center;border-bottom:3px solid;margin-inline:-2px}
+main a{color:inherit;text-decoration:underline 2px;text-underline-offset:3px}main a:hover{background:var(--ink);color:var(--bg);text-decoration:none}.hero .join a:hover{background:var(--black);color:#fff}.film a{text-decoration-thickness:1px}.film a:hover{background:#fff;color:var(--black)}.small .film a:hover{background:var(--bg);color:var(--ink)}a:focus-visible{outline:2px solid;outline-offset:-1px}
+.join details{font-weight:400;font-size:14px;line-height:1.35}.join summary{cursor:pointer;padding:6px 0}.join summary:hover{text-decoration:underline}.join summary:focus-visible{outline:2px solid}
 .tools{display:flex;flex-wrap:wrap;gap:12px;margin-block:18px}
 input[type=search],select,button{font:inherit;min-height:44px;padding:8px 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
 input[type=search]{flex:1 1 240px;max-width:420px}button{cursor:pointer;font-weight:650}
@@ -101,7 +101,7 @@ footer{color:var(--soft);font-size:14px}
 </section>
 <section class="band" id="morewrap">
   <h2>More chains</h2>
-  <p>Each film shares an actor with the next one. The actor can change at every step. Where two films share several actors, open “more actors” to see them all. Names link to IMDb, or to Wikidata if IMDb doesn’t have them.</p>
+  <p>Each film shares an actor with the next one. The actor can change at every step. Where two films share several actors, open “more actors” to see them all. Film titles link to Letterboxd. Names link to IMDb, or to Wikidata if IMDb doesn’t have them.</p>
   <div class="more small" id="more"></div>
 </section>
 <footer class="band"><p id="foot"></p></footer>
