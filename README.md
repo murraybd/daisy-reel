@@ -16,11 +16,13 @@ the order you watched, and draws them on one web page.
 - **Same person, different job.** Acted in one film, directed the next.
 - **Diary map.** Every viewing as a dot, with arcs joining connected films.
 
-Two controls change the results as you click:
+Three controls change the results as you click:
 
 - **Hide series / Show series.** Of course the Avengers films share actors. Hiding series
   leaves the links you might not have spotted.
 - **Other films allowed in between.** 0 means back to back. Higher numbers find looser links.
+- **Allow repeats / No repeats.** With no repeats, every link in a chain is a different actor, so
+  one busy actor can't carry the whole chain.
 
 Days between viewings never matter, only the films in between.
 
@@ -89,6 +91,10 @@ found in the browser by `web/streaks.js`, which is why the controls respond inst
   films outside it, and a whole series counts as one film in a streak.
 - A chain never uses the same film twice. The page finds the longest chain, sets its films
   aside, then looks for the next longest.
+- With no repeats, the page picks who makes each link so that the chain runs as long as possible,
+  saving an actor for later if only they can make a later link. The other actors two films share are
+  still listed, and may show up more than once. In a long marathon of one franchise there are too many
+  combinations to try them all, so the chain can fall a film or so short of the longest.
 - Switched-job links look up to 10 films apart, because they are rare. They leave out pairs where
   the person repeats a job, and credits such as "characters created by" or "based on the novel by".
 

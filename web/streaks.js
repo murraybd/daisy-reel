@@ -88,7 +88,15 @@ function links({films, viewings}, {gap, hideSeries, role = "cast"}) {
 
 // Runs where each film shares somebody with the next, not always the same person.
 // Films watched on the same day may link in either order. Takes the longest, removes its viewings, repeats. Films never repeat in a chain.
+//
+// With opts.noRepeat, each link in a chain also needs a different person, listed first in its
+// join. The longest chain to a film may then be a dead end, having used up somebody a later
+// link needs, so a shorter or equal one is kept too if it has spent something less. A long
+// marathon of one franchise can pile up millions of those, so only the most promising stay.
+// Past that limit the chain found may fall a film or so short of the longest.
+const MAX_RIVALS = 200;
 function chains(data, opts, {min = 3, limit = 12} = {}) {
+  const {noRepeat = false} = opts;
   const into = new Map(), add = link => into.set(link.to, [...(into.get(link.to) || []), link]);
   const days = byDay(data.viewings), dayOf = [];
   days.forEach((group, i) => group.forEach(at => { dayOf[at] = i; }));
@@ -96,10 +104,20 @@ function chains(data, opts, {min = 3, limit = 12} = {}) {
     add(link);
     if (dayOf[link.from] === dayOf[link.to]) add({from: link.to, to: link.from, people: link.people});
   }
-  const better = (a, b) => !b || a.length > b.length || (a.length === b.length && a.start > b.start);
+  // The last day each person (by id) or film (by index) could be used. Once that has passed,
+  // having spent them costs a chain nothing, and forgetting them keeps the search small.
+  const last = new Map(), until = (key, day) => last.set(key, Math.max(day, last.get(key) ?? 0));
+  if (noRepeat) {
+    data.viewings.forEach(([film], at) => until(film, dayOf[at]));
+    for (const [to, list] of into) for (const link of list) for (const person of link.people) until(person, dayOf[to]);
+  }
+  const spend = (keys, at) => new Set(keys.filter(key =>
+    last.get(key) > dayOf[at] || (last.get(key) === dayOf[at] && days[dayOf[at]].length > 1)));
+  const covers = (a, b) => (a.length > b.length || (a.length === b.length && a.start >= b.start)) &&
+    [...a.spent].every(key => b.spent.has(key));
   const used = new Set(), out = [];
   while (out.length < limit) {
-    // best.get(at): best chains ending there, one per set of films already used that day,
+    // best.get(at): best chains ending there, a list per set of films already used that day,
     // so a chain can still run through a day against the logged order
     const best = new Map();
     let top = null;
@@ -108,17 +126,26 @@ function chains(data, opts, {min = 3, limit = 12} = {}) {
       const film = data.viewings[at][0];
       if (!best.has(at)) best.set(at, new Map());
       const offer = node => {
-        const key = node.today.join();
-        if (better(node, best.get(at).get(key))) best.get(at).set(key, node);
+        const key = node.today.join(), rivals = best.get(at).get(key) || [];
+        if (!rivals.some(r => covers(r, node))) {
+          const kept = [...rivals.filter(r => !covers(node, r)), node];
+          if (kept.length > MAX_RIVALS) kept.sort((a, b) => b.length - a.length || a.spent.size - b.spent.size).pop();
+          best.get(at).set(key, kept);
+        } else if (noRepeat) return;
         if (!top || node.length > top.length ||
             (node.length === top.length && at - node.start <= top.at - top.start)) top = node;
       };
-      offer({at, length: 1, start: at, films: new Set([film]), today: [at], prev: null, link: null});
+      offer({at, length: 1, start: at, films: new Set([film]), today: [at], spent: spend(noRepeat ? [film] : [], at), prev: null, join: null});
       for (const link of into.get(at) || []) {
-        for (const prev of [...(best.get(link.from)?.values() || [])]) {
+        for (const prev of [...(best.get(link.from)?.values() || [])].flat()) {
           if (prev.films.has(film)) continue;
           const today = dayOf[link.from] === dayOf[at] ? [...prev.today, at].sort((a, b) => a - b) : [at];
-          offer({at, length: prev.length + 1, start: prev.start, films: new Set(prev.films).add(film), today, prev, link});
+          const step = {at, length: prev.length + 1, start: prev.start, films: new Set(prev.films).add(film), today, prev};
+          if (!noRepeat) offer({...step, spent: prev.spent, join: link.people});
+          else for (const person of link.people) {
+            if (prev.spent.has(person)) continue;
+            offer({...step, spent: spend([...prev.spent, film, person], at), join: [person, ...link.people.filter(p => p !== person)]});
+          }
         }
       }
     }
@@ -126,7 +153,7 @@ function chains(data, opts, {min = 3, limit = 12} = {}) {
     const positions = [], joins = [];
     for (let n = top; n; n = n.prev) {
       positions.unshift(n.at);
-      if (n.link) joins.unshift(n.link.people);
+      if (n.join) joins.unshift(n.join);
       used.add(n.at);
     }
     out.push({positions, joins, length: top.length});

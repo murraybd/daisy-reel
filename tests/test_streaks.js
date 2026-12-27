@@ -63,6 +63,31 @@ test("same-day films can chain in either order", () => {
   const [c] = chains(onDays(diary("A:x", "B:y,z", "C:x,y", "D:z"), 1, 2, 2, 3), {gap: 0});
   assert.deepEqual(c.positions, [0, 2, 1, 3]);
 });
+const unique = (d, gap = 0) => chains(d, {gap, noRepeat: true}, {min: 2})[0];
+test("without repeats, one actor makes only one link", () => {
+  const d = diary("A:x", "B:x", "C:x");
+  assert.equal(chains(d, {gap: 0})[0].length, 3);
+  assert.equal(unique(d).length, 2);
+});
+test("without repeats, an actor is saved for the link only they can make", () => {
+  const c = unique(diary("A:x,y", "B:x,y", "C:x"));
+  assert.deepEqual(c.positions, [0, 1, 2]);
+  assert.deepEqual(c.joins, [["y", "x"], ["x"]]); // whoever makes the link comes first
+});
+test("without repeats, a shorter start wins if it leaves an actor free", () => {
+  // Getting to C through B spends x, the only way on to D; starting nearer keeps x
+  assert.deepEqual(unique(diary("A:x", "B:x,z", "C:z,x", "D:x,w", "E:w")).positions, [1, 2, 3, 4]);
+});
+test("without repeats, same-day films can still chain in either order", () => {
+  assert.deepEqual(unique(onDays(diary("A:x", "B:y,z", "C:x,y", "D:z"), 1, 2, 2, 3)).positions, [0, 2, 1, 3]);
+});
+test("without repeats, a long marathon stays fast", () => {
+  const cast = i => Array.from({length: 12}, (_, k) => "p" + (i * 7 + k * k * 5) % 40).join();
+  const d = diary(...Array.from({length: 35}, (_, i) => `F${i}:${cast(i)}`));
+  const start = Date.now(), c = unique(d, 10);
+  assert.equal(new Set(c.joins.map(j => j[0])).size, c.length - 1);
+  assert.ok(Date.now() - start < 5000);
+});
 test("crossing needs a different job, and respects gap and series", () => {
   const d = diary("A:x@m", "B", "C@m");
   d.films[2].credits.director = [["x", ""]];

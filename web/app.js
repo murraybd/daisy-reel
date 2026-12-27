@@ -14,7 +14,7 @@ const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ")
 const dayGroups = byDay(viewings);
 const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12, CROSS_GAP = 10;
 
-let state = {series: "hide", gap: 1, sort: "long"};
+let state = {series: "hide", gap: 1, repeat: "allow", sort: "long"};
 try { state = {...state, ...JSON.parse(localStorage.getItem("daisy-reel") || "{}")}; } catch {}
 if (!GAPS.includes(state.gap)) state.gap = 1;
 let streaks = [], arcs = [], showAll = false;
@@ -22,6 +22,7 @@ let streaks = [], arcs = [], showAll = false;
 $("gaps").innerHTML = GAPS.map(g => `<label><input type="radio" name="gap" id="g-${g}" value="${g}">${g}</label>`).join("");
 $(state.series === "show" ? "s-show" : "s-hide").checked = true;
 $("g-" + state.gap).checked = true;
+$(state.repeat === "never" ? "r-never" : "r-allow").checked = true;
 $("sort").value = state.sort;
 
 const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<div class="join">${esc(people[c.joins[i - 1][0]])}${
@@ -116,11 +117,13 @@ function update() {
   try { localStorage.setItem("daisy-reel", JSON.stringify(state)); } catch {}
   streaks = personStreaks(data, opts);
   arcs = links(data, opts);
-  const [best, ...rest] = chains(data, opts, {min: 2});
+  const noRepeat = state.repeat === "never";
+  const [best, ...rest] = chains(data, {...opts, noRepeat}, {min: 2});
   const others = rest.filter(c => c.length > 2);
   $("title").textContent = best ? `${best.length} films in a chain, each sharing an actor with the next` : "No links with these settings";
   $("lede").textContent = `The longest run in ${viewings.length} viewings of ${films.length} films, ${
-    day(viewings[0][1])} to ${day(viewings.at(-1)[1])}. Films link in the order they were watched, however many days apart. Films watched on the same day count as side by side.`;
+    day(viewings[0][1])} to ${day(viewings.at(-1)[1])}. Films link in the order they were watched, however many days apart. Films watched on the same day count as side by side.${
+    noRepeat ? " Each link in a chain is a different actor." : ""}`;
   $("top").innerHTML = best ? chainHTML(best) : "";
   $("rule").textContent = (state.gap ? `The same actor returns with no more than ${plural(state.gap, "other film")} in between.`
     : "The same actor in back-to-back films.") + (opts.hideSeries ? " A whole series counts as one film." : "") +
@@ -136,6 +139,7 @@ function update() {
 
 $("series").addEventListener("change", e => { state.series = e.target.value; update(); });
 $("gaps").addEventListener("change", e => { state.gap = +e.target.value; update(); });
+$("repeat").addEventListener("change", e => { state.repeat = e.target.value; update(); });
 $("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
 $("find").addEventListener("input", () => { showAll = false; drawRows(); });
 $("all").addEventListener("click", () => { showAll = !showAll; drawRows(); });
