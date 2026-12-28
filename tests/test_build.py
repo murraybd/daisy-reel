@@ -120,8 +120,9 @@ class Build(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(build.wikidata, "fetch_known_films", return_value=found) as fetch:
             for _ in range(2):
-                out = build.add_known({"films": [{"slug": "here"}]}, Path(d), False)
+                out = build.add_known({"films": [{"slug": "here"}, {"slug": "obscure"}]}, Path(d), False)
             fetch.assert_called_once_with()
+        self.assertEqual([f["famous"] for f in out["films"]], [True, False])
         self.assertEqual(out["known"], [["Alita: Battle Angel", 2019], ["Hit & Run", 2012, "hit-run-2012"],
                                         ["Amélie", 2001, "amelie"], ["Ocean's 11", 1960]])
 

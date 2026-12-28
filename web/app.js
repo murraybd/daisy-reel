@@ -18,6 +18,7 @@ const titled = film => film.slug
 const who = id => `<a href="${/^nm\d+$/.test(id) ? "https://www.imdb.com/name/" : "https://www.wikidata.org/wiki/"}${
   encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(people[id])}</a>`;
 const linked = (ids, max) => ids.slice(0, max).map(who).join(", ") + (ids.length > max ? ` and ${plural(ids.length - max, "more actor")}` : "");
+const inDiary = [...new Set(viewings.map(v => v[0]))];
 const dayGroups = byDay(viewings);
 const GAPS = [0, 1, 2, 3, 5, 10], NEXT_GAPS = GAPS.slice(0, 4), PAGE = 12, CROSS_GAP = 10;
 
@@ -156,6 +157,41 @@ function pickRows(picks, current) {
 const strangers = known.map(([title, year, slug]) => ({title, year,
   slug: slug || title.toLowerCase().replace(/['.]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}));
 
+const all = [...films, ...strangers];
+
+// Titles offered while typing. A little-known film that is only here because it shares an actor
+// is left out: seeing it listed would give the connection away.
+const mine = new Set([...inDiary, ...watchlist]), offered = [...films.filter((f, i) => mine.has(i) || f.famous), ...strangers];
+const OFFER_MAX = 200;
+let offers = [], active = -1;
+function drawOffers(list) {
+  offers = list.slice(0, OFFER_MAX);
+  active = -1;
+  $("titles").innerHTML = offers.map((f, i) => `<li role="option" id="t-${i}" aria-selected="false">${esc(f.title)}${f.year ? ` (${f.year})` : ""}</li>`).join("") +
+    (list.length > OFFER_MAX ? `<li role="presentation">Keep typing to see more</li>` : "");
+  $("titles").hidden = !offers.length;
+  $("titles").scrollTop = 0;
+  $("check").setAttribute("aria-expanded", offers.length > 0);
+  $("check").removeAttribute("aria-activedescendant");
+}
+function moveOffer(to) {
+  $("t-" + active)?.setAttribute("aria-selected", "false");
+  active = (to + offers.length) % offers.length;
+  const item = $("t-" + active);
+  item.setAttribute("aria-selected", "true");
+  item.scrollIntoView({block: "nearest"});
+  $("check").setAttribute("aria-activedescendant", item.id);
+}
+function takeOffer(i) {
+  $("check").value = offers[i].title + (offers[i].year ? ` (${offers[i].year})` : "");
+  runCheck();
+}
+function runCheck() {
+  drawOffers([]);
+  checking = $("check").value.trim();
+  update();
+}
+
 // Why a film does not link with these settings, or what would make it link
 function whyNot(film, opts) {
   const widest = NEXT_GAPS.at(-1), stranger = film >= films.length;
@@ -175,7 +211,7 @@ function whyNot(film, opts) {
 let checking = "";
 const CHECK_MAX = 8;
 function drawCheck(opts, current) {
-  const all = [...films, ...strangers], {exact, found} = findFilms(all, checking), shown = found.slice(0, CHECK_MAX);
+  const {exact, found} = findFilms(all, checking), shown = found.slice(0, CHECK_MAX);
   $("checknote").textContent = !checking ? "" : !found.length
     ? `No film found called “${checking}”, so check the spelling. If it’s right, this is a less famous film, and it probably doesn’t connect: every film found that shares an actor with your latest ones is included here.`
     : exact ? (found.length > shown.length ? `The first ${shown.length} of ${found.length} films with this title:` : "") : `No exact match for “${checking}”. ${found.length > shown.length ? `The first ${shown.length} of ${found.length} similar titles:` : "Similar titles:"}`;
@@ -255,15 +291,28 @@ $("nextview").addEventListener("click", e => {
 });
 $("checkform").addEventListener("submit", e => {
   e.preventDefault();
-  checking = $("check").value.trim();
-  update();
+  active < 0 ? runCheck() : takeOffer(active);
+});
+$("check").addEventListener("input", () => drawOffers(completions(offered, $("check").value)));
+$("check").addEventListener("keydown", e => {
+  if (!offers.length || e.isComposing) return;
+  if (e.key === "ArrowDown") moveOffer(active + 1);
+  else if (e.key === "ArrowUp") moveOffer(active < 0 ? -1 : active - 1);
+  else if (e.key === "Escape") drawOffers([]);
+  else return;
+  e.preventDefault();
+});
+$("check").addEventListener("blur", () => drawOffers([]));
+$("titles").addEventListener("mousedown", e => e.preventDefault()); // keep the box focused
+$("titles").addEventListener("click", e => {
+  const item = e.target.closest("[role=option]");
+  if (item) takeOffer(+item.id.slice(2));
 });
 $("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
 $("find").addEventListener("input", () => { showAll = false; drawRows(); });
 $("all").addEventListener("click", () => { showAll = !showAll; drawRows(); });
 for (const type of ["pointermove", "pointerdown", "pointerleave"]) $("map").addEventListener(type, tip);
 addEventListener("scroll", () => { $("tip").hidden = true; }, {passive: true});
-const inDiary = [...new Set(viewings.map(v => v[0]))];
 function drawFoot(shown) {
   const blank = shown.filter(f => !films[f].known).length;
   $("foot").textContent = `Cast from IMDb and Wikidata; series from Wikidata.${blank ? ` ${plural(blank, "film")} had no cast listed, so ${blank === 1 ? "it" : "they"} can’t link to anything.` : ""} Information courtesy of IMDb (https://www.imdb.com). Used with permission.`;

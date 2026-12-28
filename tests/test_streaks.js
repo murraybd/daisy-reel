@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Brian Murray
 // SPDX-License-Identifier: GPL-3.0-or-later
 const test = require("node:test"), assert = require("node:assert");
-const {personStreaks, links, chains, nextFilms, findFilms, crossings} = require("../web/streaks.js");
+const {personStreaks, links, chains, nextFilms, findFilms, completions, crossings} = require("../web/streaks.js");
 
 // "A:x,y@s" is film A with actors x and y in series s; a repeated title is a rewatch
 function diary(...specs) {
@@ -158,6 +158,15 @@ test("finding a typed film", () => {
   assert.deepEqual(find("franken"), [false, [2, 3]]);
   assert.deepEqual(find("zzz"), [false, []]);
   assert.deepEqual(find("  "), [true, []]);
+});
+test("completing a typed title, in alphabetical order", () => {
+  const films = [["Alita: Battle Angel", 2019], ["The Alibi", 2006], ["Aliens", 1986], ["Alien", 1979], ["Ali", 2001], ["Dalí", 1991], ["Alien", 1978]]
+    .map(([title, year]) => ({title, year}));
+  const list = text => completions(films, text).map(f => `${f.title} ${f.year}`);
+  assert.deepEqual(list("ali"), ["Ali 2001", "The Alibi 2006", "Alien 1978", "Alien 1979", "Aliens 1986", "Alita: Battle Angel 2019"]);
+  assert.deepEqual(list("the ali"), list("ALI"));
+  assert.deepEqual(list("alita b"), ["Alita: Battle Angel 2019"]);
+  assert.deepEqual(list("a"), []);
 });
 test("crossing needs a different job, and respects gap and series", () => {
   const d = diary("A:x@m", "B", "C@m");

@@ -271,10 +271,18 @@ function crossings({films, viewings}, {gap, hideSeries}) {
   return [...found.values()].sort((x, y) => x.apart - y.apart || y.to - x.to);
 }
 
-// Films matching a typed title: exact matches if there are any, otherwise titles containing it.
-// Case, accents, punctuation and a leading "the" are ignored, and a year may follow the title.
+// Case, accents, punctuation and a leading "the" are ignored when matching titles
 const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/&/g, " and ")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(the|an?) (?=.)/, "");
+// Films whose title starts with the typed text, in alphabetical order
+function completions(films, text) {
+  const q = plain(text);
+  if (q.length < 2) return [];
+  return films.map(f => [plain(f.title), f]).filter(([name]) => name.startsWith(q))
+    .sort(([a, f], [b, g]) => (a < b ? -1 : a > b ? 1 : 0) || f.year - g.year).map(([, f]) => f);
+}
+// Films matching a typed title: exact matches if there are any, otherwise titles containing it.
+// A year may follow the title.
 function findFilms(films, text) {
   const q = plain(text);
   if (!q) return {exact: true, found: []};
@@ -285,4 +293,4 @@ function findFilms(films, text) {
   return {exact: false, found: q.length < 3 ? [] : pick(name => ` ${name}`.includes(` ${q}`))};
 }
 
-if (typeof module !== "undefined") module.exports = {personStreaks, links, chains, nextFilms, findFilms, crossings, byDay, spacing, groupBySeries};
+if (typeof module !== "undefined") module.exports = {personStreaks, links, chains, nextFilms, findFilms, completions, crossings, byDay, spacing, groupBySeries};

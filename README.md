@@ -17,7 +17,8 @@ the order you watched, and draws them on one web page.
 - **Diary map.** Every viewing as a dot, with arcs joining connected films.
 - **What to watch next** (optional). Films from your watchlist that would make your current chain
   longer. The actor who makes each link starts blurred, so you can still spot the
-  connection yourself. You can also type in any film to see if it connects.
+  connection yourself. You can also type in any film to see if it
+  connects, with titles completed as you type.
 
 Three controls change the results as you click:
 

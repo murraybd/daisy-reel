@@ -156,9 +156,11 @@ def add_known(data, cache, refresh):
     store = cache / "known.json"
     if refresh or not store.exists():
         store.write_text(json.dumps(wikidata.fetch_known_films()))
-    have = {f["slug"] for f in data["films"]}
-    return {**data, "known": [[title, year] if slug == plain_slug(title) else [title, year, slug]
-                              for title, year, slug in json.loads(store.read_text()) if slug not in have]}
+    known = json.loads(store.read_text())
+    have, famous = {f["slug"] for f in data["films"]}, {slug for _, _, slug in known}
+    return {**data, "films": [{**f, "famous": f["slug"] in famous} for f in data["films"]],
+            "known": [[title, year] if slug == plain_slug(title) else [title, year, slug]
+                      for title, year, slug in known if slug not in have]}
 
 
 def plain_slug(title):
