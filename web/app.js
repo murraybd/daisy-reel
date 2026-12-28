@@ -126,38 +126,29 @@ function tip(e) {
   box.style.top = (e.clientY + box.offsetHeight + 24 > innerHeight ? e.clientY - box.offsetHeight - 12 : e.clientY + 16) + "px";
 }
 
-// Suggestions start blurred, films and actors separately, so a film can be picked without giving
-// away the link. Blurred text is inert: no clicking, searching or reading aloud until it is shown.
+// The actor behind each suggestion starts blurred, so there is still a connection to find. Blurred
+// text is inert: no clicking, searching or reading aloud until it is shown. Each film is revealed
+// on its own, because showing an actor everywhere would give away the other films they are in.
 const peeked = new Set();
-const veil = (html, ...needs) => `<span class="veil" data-needs="${esc(needs.join(" "))}" inert>${html}</span>`;
-const spoiler = (html, key, label) => `<span class="spoil">${veil(html, key)}<button type="button" class="peek" data-key="${esc(key)}" aria-label="${label}" title="${label}"></button></span>`;
 function drawSpoilers() {
-  const shown = key => state.spoilers === "show" || peeked.has(key);
-  for (const el of $("nextview").querySelectorAll(".veil")) el.inert = !el.dataset.needs.split(" ").every(shown);
-  for (const el of $("nextview").querySelectorAll(".peek")) el.hidden = shown(el.dataset.key);
+  for (const button of $("nextview").querySelectorAll(".peek")) {
+    button.hidden = state.spoilers === "show" || peeked.has(+button.dataset.film);
+    button.previousElementSibling.inert = !button.hidden;
+  }
 }
 
-// Watchlist films that make the same link to the same chain share a row
 function pickRows(picks, current) {
-  const key = c => JSON.stringify([c.positions, c.joins.map(j => j[0])]), rows = new Map();
-  for (const {film, chain} of picks) {
+  const key = c => JSON.stringify([c.positions, c.joins.map(j => j[0])]);
+  return picks.map(({film, chain}) => {
     const [person, ...also] = chain.joins.at(-1), last = {positions: chain.positions.slice(0, -1), joins: chain.joins.slice(0, -1)};
-    const id = key(last) + person;
-    if (!rows.has(id)) rows.set(id, {person, last, length: chain.length, films: []});
-    rows.get(id).films.push({film, also});
-  }
-  return [...rows.values()].map(({person, last, length, films: list}) => {
-    const units = list.map(({film, also}) => {
-      const part = (films[film].credits.cast.find(c => c[0] === person) || [])[1];
-      const notes = [part && `as ${esc(part)}`, also.length && `also with ${linked(also, 2)}`].filter(Boolean).join(", ");
-      const filmKey = "film:" + film, year = films[film].year;
-      return `<span class="unit">${spoiler(titled(films[film]) + (year ? ` (${year})` : ""), filmKey, "Show this film")}<small>${
-        notes && veil(notes, filmKey, "link:" + person)}</small></span>`;
-    }).join("");
-    const chain = last.positions.length > 1 && key(last) !== key(current)
+    const part = (films[film].credits.cast.find(c => c[0] === person) || [])[1];
+    const notes = [part && `as ${esc(part)}`, also.length && `also with ${linked(also, 2)}`].filter(Boolean).join(", ");
+    const before = last.positions.length > 1 && key(last) !== key(current)
       ? `<details><summary>The chain this continues</summary><ol class="chain">${chainHTML(last)}</ol></details>` : "";
-    return `<li><span class="count">${length}</span><span class="who">${spoiler(who(person), "link:" + person, "Show who makes the link")}<small>from ${
-      titled(filmAt(last.positions.at(-1)))}</small></span><div><div class="units">${units}</div>${chain}</div></li>`;
+    return `<li><span class="count">${chain.length}</span><span class="who">${titled(films[film])}<small>${films[film].year || ""}</small></span>
+      <div class="link"><span class="spoil"><span class="veil" inert>${who(person)}${notes && `<small>${notes}</small>`}</span><button type="button" class="peek" data-film="${
+      film}" aria-label="Show who links ${esc(films[film].title)}" title="Show who makes the link"></button></span><small>links from ${
+      titled(filmAt(last.positions.at(-1)))}</small>${before}</div></li>`;
   }).join("");
 }
 
@@ -175,7 +166,7 @@ function updateNext(opts) {
   $("top").innerHTML = chainHTML(current);
   $("nextrule").textContent = (gap ? `Each one links to a film you watched with no more than ${plural(gap, "other film")} in between.`
     : "Each one links to a film from the last day in your diary.") +
-    (state.spoilers === "show" ? "" : " They are blurred so you can still find connections yourself. Click or tap a film to see what it is, or a name to see who makes the link.");
+    (state.spoilers === "show" ? "" : " The actor is blurred so you can still spot the connection yourself. Click or tap the blur to see who it is.");
   $("longer").innerHTML = pickRows(longer, current);
   $("other").innerHTML = pickRows(other, current);
   $("longerwrap").hidden = !longer.length;
@@ -223,7 +214,7 @@ $("spoil").addEventListener("change", e => { state.spoilers = e.target.value; pe
 $("nextview").addEventListener("click", e => {
   const button = e.target.closest(".peek");
   if (!button) return;
-  peeked.add(button.dataset.key);
+  peeked.add(+button.dataset.film);
   drawSpoilers();
   button.previousElementSibling.querySelector("a")?.focus();
 });

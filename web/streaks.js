@@ -213,7 +213,7 @@ function chainSearch(data, opts, later = []) {
 // The chain still running at the end of the diary, and what watching each watchlist film next,
 // on a later day, would do for it:
 //   current: the longest chain whose last film is near enough for a new film to link to
-//   longer:  films that make a chain longer than the current one, best-billed link first
+//   longer:  films that make a chain longer than the current one, longest first, then by title
 //   other:   films that link to something recent, but only make a chain as long or shorter
 // Each film is {film, chain}. The last position in its chain is one past the end of the diary.
 function nextFilms(data, opts) {
@@ -238,11 +238,9 @@ function nextFilms(data, opts) {
     })));
     return top ? [{film, chain: unwind(data, opts, top)}] : [];
   });
-  const billing = ({film, chain}) => {
-    const person = chain.joins.at(-1)[0];
-    return cast(film).indexOf(person) + cast(viewings[chain.positions.at(-2)][0]).indexOf(person);
-  };
-  picks.sort((a, b) => b.chain.length - a.chain.length || billing(a) - billing(b));
+  // By title, not by link: films side by side because of one actor would give the actor away
+  const title = ({film}) => films[film].title.replace(/^(the|an?) /i, "");
+  picks.sort((a, b) => b.chain.length - a.chain.length || title(a).localeCompare(title(b)));
   return {current: current && unwind(data, opts, current),
     longer: picks.filter(p => p.chain.length > current.length), other: picks.filter(p => p.chain.length <= current.length)};
 }

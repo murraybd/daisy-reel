@@ -16,8 +16,8 @@ the order you watched, and draws them on one web page.
 - **Same person, different job.** Acted in one film, directed the next.
 - **Diary map.** Every viewing as a dot, with arcs joining connected films.
 - **What to watch next** (optional). Films from your watchlist that would make your current chain
-  longer. They start blurred so you can still find connections yourself: reveal a film, or the actor
-  who makes the link, one at a time.
+  longer. The actor who makes each link starts blurred, so you can still spot the
+  connection yourself.
 
 Three controls change the results as you click:
 

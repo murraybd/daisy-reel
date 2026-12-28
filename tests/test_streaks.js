@@ -131,7 +131,7 @@ test("next film: a wider gap never shortens the current chain", () => {
 });
 test("next film respects hidden series, spent actors and rewatches", () => {
   const d = diary("A:x@m", "B:x,y@n", "N:y@n", "O:x");
-  assert.deepEqual(next(d, 2).longer, ["O3", "N3"]);
+  assert.deepEqual(next(d, 2).longer, ["N3", "O3"]);
   assert.deepEqual(next(d, 2, {hideSeries: true}).longer, ["O3"]);
   assert.deepEqual(next(d, 2, {noRepeat: true}).longer, ["N3"]); // x already links A to B
   assert.deepEqual(next(diary("A:x", "B:x", "A"), 2).longer, []);
