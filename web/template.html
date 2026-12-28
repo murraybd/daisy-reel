@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Daisy Reel</title>
-<meta name="claude:search" content="An infographic of a film diary, showing which actors link one film to the next in the order they were watched. Filter movie series in or out, set how many films may sit in between, and search by actor or film. Bold red and black cut-paper look, with chains, actor streaks, people who switched jobs between films and an arc diagram of the whole diary.">
+<meta name="claude:search" content="An infographic of a film diary, showing which actors link one film to the next in the order they were watched. Filter movie series in or out, set how many films may sit in between, and search by actor or film. Bold red and black cut-paper look, with chains, actor streaks, people who switched jobs between films and an arc diagram of the whole diary. A second view can suggest what to watch next to keep the chain going.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@400;900&family=Work+Sans:wght@400;500;650&display=swap">
 <style>
@@ -18,6 +18,10 @@ p{margin:.5em 0;max-width:66ch}
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
 .hero{background:var(--red);color:var(--black)}.night{background:var(--black);color:#f7efe9}
 .name{font:400 24px/1 "Londrina Solid","Arial Narrow",sans-serif;margin-block:0 14px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;margin-block:0 14px}.top .name{margin:0}
+.top nav{display:flex;flex-wrap:wrap;gap:0 20px}.top nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.top nav a:hover{background:var(--black);color:#fff}.top nav [aria-current]{text-decoration-thickness:5px}
+.opts small{display:block;font-weight:400;font-size:13px}.opts label span{text-align:center;padding:5px 0;line-height:1.25}
+.rows details{margin-top:10px}.rows summary{cursor:pointer;min-height:32px;font-size:15px}.rows details .chain{margin-top:8px}
 .filters{display:flex;flex-wrap:wrap;gap:14px 32px;margin-block:22px 26px}
 fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:650}
 .opts{display:flex;background:#fff;border:2px solid var(--black)}
@@ -64,7 +68,8 @@ footer{color:var(--soft);font-size:14px}
 <body>
 <main>
 <section class="band hero">
-  <p class="name">Daisy Reel</p>
+  <div class="top"><p class="name">Daisy Reel</p>
+    <nav id="nav" aria-label="Views" hidden><a href="#diary" id="n-diary">Your diary</a><a href="#next" id="n-next">What to watch next</a></nav></div>
   <h1 id="title" aria-live="polite">Daisy Reel</h1>
   <p id="lede"></p>
   <div class="filters">
@@ -78,6 +83,19 @@ footer{color:var(--soft);font-size:14px}
   </div>
   <ol class="chain" id="top"></ol>
 </section>
+<div id="nextview" hidden>
+<section class="band" id="longerwrap">
+  <h2>Watch one of these next</h2>
+  <p id="nextrule"></p>
+  <ol class="rows small" id="longer"></ol>
+</section>
+<section class="band" id="otherwrap">
+  <h2>Linked, but no longer than the chain you have</h2>
+  <p>These share an actor with something you watched recently, but they only continue a shorter chain. The big number is how long that chain would be.</p>
+  <ol class="rows small" id="other"></ol>
+</section>
+</div>
+<div id="diaryview">
 <section class="band">
   <h2>Actors who kept turning up</h2>
   <p id="rule"></p>
@@ -104,6 +122,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Each film shares an actor with the next one. The actor can change at every step. Where two films share several actors, open “more actors” to see them all. Film titles link to Letterboxd. Names link to IMDb, or to Wikidata if IMDb doesn’t have them.</p>
   <div class="more small" id="more"></div>
 </section>
+</div>
 <footer class="band"><p id="foot"></p></footer>
 </main>
 <div id="tip" hidden></div>

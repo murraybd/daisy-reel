@@ -36,3 +36,8 @@ def load(source):
             viewings.append((key, date))
     viewings.sort(key=lambda v: v[1])  # stable: ties keep export order
     return {key: links.get(key) for key, _ in viewings}, viewings
+
+
+def watchlist(source):
+    """{(name, year): letterboxd short link} for the films waiting to be watched."""
+    return {(r["Name"], r["Year"]): r["Letterboxd URI"] for r in _rows(source, "watchlist.csv")}

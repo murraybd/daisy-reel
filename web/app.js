@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 {
 const data = JSON.parse(document.getElementById("data").textContent);
-const {films, people, viewings} = data;
+const {films, people, viewings, watchlist = []} = data;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -19,16 +19,22 @@ const who = id => `<a href="${/^nm\d+$/.test(id) ? "https://www.imdb.com/name/" 
   encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(people[id])}</a>`;
 const linked = (ids, max) => ids.slice(0, max).map(who).join(", ") + (ids.length > max ? ` and ${plural(ids.length - max, "more actor")}` : "");
 const dayGroups = byDay(viewings);
-const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12, CROSS_GAP = 10;
+const GAPS = [0, 1, 2, 3, 5, 10], NEXT_GAPS = GAPS.slice(0, 4), PAGE = 12, CROSS_GAP = 10;
 
-let state = {series: "hide", gap: 1, repeats: "never", sort: "long"};
+let state = {series: "hide", gap: 1, nextGap: 1, repeats: "never", sort: "long"};
 try { state = {...state, ...JSON.parse(localStorage.getItem("daisy-reel") || "{}")}; } catch {}
 if (!GAPS.includes(state.gap)) state.gap = 1;
+if (!NEXT_GAPS.includes(state.nextGap)) state.nextGap = 1;
+const onNext = () => watchlist.length > 0 && location.hash === "#next";
 let streaks = [], arcs = [], showAll = false;
 
-$("gaps").innerHTML = GAPS.map(g => `<label><input type="radio" name="gap" id="g-${g}" value="${g}">${g}</label>`).join("");
+const drawGaps = (gaps, chosen, note = () => "") => {
+  const focused = document.activeElement?.name === "gap";
+  $("gaps").innerHTML = gaps.map(g => `<label><input type="radio" name="gap" id="g-${g}" value="${g}"${
+    g === chosen ? " checked" : ""}><span>${g}${note(g)}</span></label>`).join("");
+  if (focused) $("g-" + chosen).focus();
+};
 $(state.series === "show" ? "s-show" : "s-hide").checked = true;
-$("g-" + state.gap).checked = true;
 $(state.repeats === "allow" ? "r-allow" : "r-never").checked = true;
 $("sort").value = state.sort;
 
@@ -119,16 +125,65 @@ function tip(e) {
   box.style.top = (e.clientY + box.offsetHeight + 24 > innerHeight ? e.clientY - box.offsetHeight - 12 : e.clientY + 16) + "px";
 }
 
+// Watchlist films that make the same link to the same chain share a row
+function pickRows(picks, current) {
+  const key = c => JSON.stringify([c.positions, c.joins.map(j => j[0])]), rows = new Map();
+  for (const {film, chain} of picks) {
+    const [person, ...also] = chain.joins.at(-1), last = {positions: chain.positions.slice(0, -1), joins: chain.joins.slice(0, -1)};
+    const id = key(last) + person;
+    if (!rows.has(id)) rows.set(id, {person, last, length: chain.length, films: []});
+    rows.get(id).films.push({film, also});
+  }
+  return [...rows.values()].map(({person, last, length, films: list}) => {
+    const units = list.map(({film, also}) => {
+      const part = (films[film].credits.cast.find(c => c[0] === person) || [])[1];
+      const notes = [films[film].year, part && `as ${esc(part)}`, also.length && `also with ${linked(also, 2)}`];
+      return `<span class="unit">${titled(films[film])}<small>${notes.filter(Boolean).join(", ")}</small></span>`;
+    }).join("");
+    const chain = last.positions.length > 1 && key(last) !== key(current)
+      ? `<details><summary>The chain this continues</summary><ol class="chain">${chainHTML(last)}</ol></details>` : "";
+    return `<li><span class="count">${length}</span><span class="who">${who(person)}<small>from ${
+      titled(filmAt(last.positions.at(-1)))}</small></span><div><div class="units">${units}</div>${chain}</div></li>`;
+  }).join("");
+}
+
+function updateNext(opts) {
+  const noRepeat = state.repeats !== "allow", gap = state.nextGap;
+  const byGap = new Map(NEXT_GAPS.map(g => [g, nextFilms(data, {...opts, gap: g, noRepeat})]));
+  drawGaps(NEXT_GAPS, gap, g => `<small>${plural(byGap.get(g).longer.length, "film")}</small>`);
+  const {current, longer, other} = byGap.get(gap), n = current.length, last = filmAt(current.positions.at(-1)).title;
+  $("title").textContent = !longer.length ? "Nothing on your watchlist makes this chain longer"
+    : n > 1 ? `${longer.length > 1 ? "Any of " : ""}${plural(longer.length, "film")} on your watchlist would make your chain ${n + 1} films long`
+    : `${longer.length > 1 ? "Any of " : ""}${plural(longer.length, "film")} on your watchlist would start a new chain`;
+  $("lede").textContent = (n > 1 ? `Your current chain is ${n} films long and ends with ${last}.` : `No chain is running. The last film you watched is ${last}.`) +
+    ` The number under each choice below is how many of the ${watchlist.length} films on your watchlist would make the chain longer.${
+    noRepeat ? " Each link in a chain is a different actor." : ""}`;
+  $("top").innerHTML = chainHTML(current);
+  $("nextrule").textContent = gap ? `Each one links to a film you watched with no more than ${plural(gap, "other film")} in between.`
+    : "Each one links to a film from the last day in your diary.";
+  $("longer").innerHTML = pickRows(longer, current);
+  $("other").innerHTML = pickRows(other, current);
+  $("longerwrap").hidden = !longer.length;
+  $("otherwrap").hidden = !other.length;
+}
+
 function update() {
-  const opts = {gap: state.gap, hideSeries: state.series === "hide", role: "cast"};
+  const next = onNext(), opts = {gap: state.gap, hideSeries: state.series === "hide", role: "cast"};
   try { localStorage.setItem("daisy-reel", JSON.stringify(state)); } catch {}
+  $("nextview").hidden = !next;
+  $("diaryview").hidden = next;
+  $("tip").hidden = true;
+  for (const [id, on] of [["n-next", next], ["n-diary", !next]]) on ? $(id).setAttribute("aria-current", "page") : $(id).removeAttribute("aria-current");
+  drawFoot(next ? watchlist : inDiary);
+  if (next) return updateNext(opts);
+  drawGaps(GAPS, state.gap);
   streaks = personStreaks(data, opts);
   arcs = links(data, opts);
   const noRepeat = state.repeats !== "allow";
   const [best, ...rest] = chains(data, {...opts, noRepeat}, {min: 2});
   const others = rest.filter(c => c.length > 2);
   $("title").textContent = best ? `${best.length} films in a chain, each sharing an actor with the next` : "No links with these settings";
-  $("lede").textContent = `The longest run in ${viewings.length} viewings of ${films.length} films, ${
+  $("lede").textContent = `The longest run in ${viewings.length} viewings of ${inDiary.length} films, ${
     day(viewings[0][1])} to ${day(viewings.at(-1)[1])}. Films link in the order they were watched, however many days apart. Films watched on the same day count as side by side.${
     noRepeat ? " Each link in a chain is a different actor." : ""}`;
   $("top").innerHTML = best ? chainHTML(best) : "";
@@ -145,15 +200,20 @@ function update() {
 }
 
 $("series").addEventListener("change", e => { state.series = e.target.value; update(); });
-$("gaps").addEventListener("change", e => { state.gap = +e.target.value; update(); });
+$("gaps").addEventListener("change", e => { state[onNext() ? "nextGap" : "gap"] = +e.target.value; update(); });
 $("repeat").addEventListener("change", e => { state.repeats = e.target.value; update(); });
 $("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
 $("find").addEventListener("input", () => { showAll = false; drawRows(); });
 $("all").addEventListener("click", () => { showAll = !showAll; drawRows(); });
 for (const type of ["pointermove", "pointerdown", "pointerleave"]) $("map").addEventListener(type, tip);
 addEventListener("scroll", () => { $("tip").hidden = true; }, {passive: true});
-const blank = films.filter(f => !f.known).length;
-$("foot").textContent = `Cast from IMDb and Wikidata; series from Wikidata.${blank ? ` ${plural(blank, "film")} had no cast listed, so ${blank === 1 ? "it" : "they"} can’t link to anything.` : ""} Information courtesy of IMDb (https://www.imdb.com). Used with permission.`;
+const inDiary = [...new Set(viewings.map(v => v[0]))];
+function drawFoot(shown) {
+  const blank = shown.filter(f => !films[f].known).length;
+  $("foot").textContent = `Cast from IMDb and Wikidata; series from Wikidata.${blank ? ` ${plural(blank, "film")} had no cast listed, so ${blank === 1 ? "it" : "they"} can’t link to anything.` : ""} Information courtesy of IMDb (https://www.imdb.com). Used with permission.`;
+}
+$("nav").hidden = !watchlist.length;
+addEventListener("hashchange", () => { update(); scrollTo(0, 0); });
 update();
 const resize = new ResizeObserver(drawMap);
 resize.observe($("map").parentElement);

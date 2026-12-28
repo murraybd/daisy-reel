@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Brian Murray
 // SPDX-License-Identifier: GPL-3.0-or-later
 const test = require("node:test"), assert = require("node:assert");
-const {personStreaks, links, chains, crossings} = require("../web/streaks.js");
+const {personStreaks, links, chains, nextFilms, crossings} = require("../web/streaks.js");
 
 // "A:x,y@s" is film A with actors x and y in series s; a repeated title is a rewatch
 function diary(...specs) {
@@ -102,6 +102,47 @@ test("without repeats, a long marathon stays fast", () => {
   assert.ok(c.length > 25);
   assert.equal(new Set(c.joins.map(j => j[0])).size, c.length - 1);
   assert.ok(Date.now() - start < 5000);
+});
+// Films after the "|" are the watchlist
+const next = (d, seen, opts) => {
+  const r = nextFilms({films: d.films, viewings: d.viewings.slice(0, seen), watchlist: d.viewings.slice(seen).map(v => v[0])}, {gap: 0, ...opts});
+  const show = list => list.map(p => d.films[p.film].title + p.chain.length);
+  return {current: r.current.positions, longer: show(r.longer), other: show(r.other), picks: r.longer};
+};
+test("next film must link to the end of the current chain", () => {
+  const r = next(diary("A:x", "B:x,y", "C:y,z", "N:z", "O:x", "P"), 3);
+  assert.deepEqual(r.current, [0, 1, 2]);
+  assert.deepEqual([r.longer, r.other], [["N4"], []]);
+  assert.deepEqual(r.picks[0].chain.joins, [["x"], ["y"], ["z"]]);
+});
+test("next film can reach back over films in between, up to the gap", () => {
+  const d = diary("A:x", "B:x,y", "C", "N:y");
+  assert.deepEqual(next(d, 3).longer, []);
+  assert.deepEqual(next(d, 3, {gap: 1}).longer, ["N3"]);
+  assert.deepEqual(next(d, 3, {gap: 1}).current, [0, 1]);
+});
+test("next film that only continues a shorter chain is kept apart", () => {
+  const r = next(diary("A:x", "B:x,y", "C:w", "N:w", "O:y"), 3, {gap: 1});
+  assert.deepEqual([r.longer, r.other], [["O3"], ["N2"]]);
+});
+test("next film: a wider gap never shortens the current chain", () => {
+  const d = diary("A:x", "B:x,y", "C:y,z", "D:z,x", "N:q");
+  assert.deepEqual([0, 1, 2, 3].map(gap => next(d, 4, {gap}).current.length), [4, 4, 4, 4]);
+});
+test("next film respects hidden series, spent actors and rewatches", () => {
+  const d = diary("A:x@m", "B:x,y@n", "N:y@n", "O:x");
+  assert.deepEqual(next(d, 2).longer, ["O3", "N3"]);
+  assert.deepEqual(next(d, 2, {hideSeries: true}).longer, ["O3"]);
+  assert.deepEqual(next(d, 2, {noRepeat: true}).longer, ["N3"]); // x already links A to B
+  assert.deepEqual(next(diary("A:x", "B:x", "A"), 2).longer, []);
+});
+test("next film: an actor is freed by crediting an earlier link to somebody else", () => {
+  const r = next(diary("A:x,y", "B:x,y", "N:x"), 2, {noRepeat: true});
+  assert.deepEqual(r.picks[0].chain.joins.map(j => j[0]), ["y", "x"]);
+});
+test("next film counts same-day films as side by side", () => {
+  const d = onDays(diary("A:x", "B", "N:x"), 1, 1, 2);
+  assert.deepEqual(next(d, 2).longer, ["N2"]);
 });
 test("crossing needs a different job, and respects gap and series", () => {
   const d = diary("A:x@m", "B", "C@m");

@@ -24,6 +24,12 @@ class Letterboxd(unittest.TestCase):
         self.assertIsNone(films[("B", "2001")])
 
 
+    def test_watchlist(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "watchlist.csv").write_text("Date,Name,Year,Letterboxd URI\n2020-01-01,A,2000,https://boxd.it/a\n")
+            self.assertEqual(letterboxd.watchlist(d), {("A", "2000"): "https://boxd.it/a"})
+
+
 class Imdb(unittest.TestCase):
     def scan(self, ids, wanted):
         with tempfile.TemporaryDirectory() as d:
@@ -74,6 +80,18 @@ class Build(unittest.TestCase):
             return [f["series"] for f in build.assemble({old: None, new: None}, [], matches, [], series, [])["films"]]
         self.assertEqual(tags({"Q1": ["Old"], "Q2": ["New"]}), [["Old"], ["New"]])  # reboot
         self.assertEqual(tags({"Q1": ["Old"]}), [["Old", "title:hero"], ["title:hero"]])
+
+    def test_watchlist_films_keep_only_cast_who_link_to_the_diary(self):
+        seen, one, two = ("A", "2000"), ("B", "2001"), ("C", "2002")
+        rows = [("Q1", "cast", "x", "X"), ("Q2", "cast", "x", "X"), ("Q2", "cast", "y", "Y"), ("Q3", "cast", "y", "Y"),
+                ("Q2", "director", "x", "X")]
+        matches = {seen: {"qid": "Q1"}, one: {"qid": "Q2"}, two: {"qid": "Q3"}}
+        data = build.trim(build.assemble(dict.fromkeys([seen, one, two]), [(seen, "2020-01-01")], matches, rows, {}, [],
+                                         [one, two]), build.ROLES)
+        self.assertEqual(data["watchlist"], [1, 2])
+        self.assertEqual(data["people"], {"x": "X"})
+        self.assertEqual([f["credits"] for f in data["films"]], [{"cast": [["x", ""]]}, {"cast": [["x", ""]]}, {"cast": []}])
+        self.assertTrue(data["films"][2]["known"])
 
     def test_titles_cannot_break_out_of_the_page(self):
         page = build.render({"films": [{"title": "</script><b>"}], "people": {}, "viewings": []})

@@ -66,8 +66,8 @@ def title_stem(title):
     return re.sub(r"[\s,]+(part|vol\.?|chapter)?\s*(\d{1,2}|[ivx]+)$", "", stem).strip()
 
 
-def assemble(films, viewings, matches, wd, series, billed):
-    """The page's data: films with credits by role, people, series tags, viewing order."""
+def assemble(films, viewings, matches, wd, series, billed, watchlist=()):
+    """The page's data: films with credits by role, people, series tags, viewing order, watchlist."""
     credits = defaultdict(lambda: defaultdict(dict))  # source id -> role -> person -> character
     names = {}
     for tconst, role, person, name, character in billed:
@@ -105,18 +105,25 @@ def assemble(films, viewings, matches, wd, series, billed):
                     "slug": info.get("slug"), "series": sorted(tags),
                     "credits": {r: [[p, c] for p, c in cast.items()] for r, cast in roles.items()}})
     return {"films": out, "people": people,
-            "viewings": [[index[key], date] for key, date in viewings]}
+            "viewings": [[index[key], date] for key, date in viewings],
+            "watchlist": [index[key] for key in watchlist]}
 
 
 def trim(data, roles):
-    """Keep only what the page draws: chosen roles, and people in two or more films."""
+    """Keep only what the page draws: chosen roles, and people who can link two films.
+
+    Films that are only on the watchlist need just their cast, and never link to each other.
+    """
+    seen_films = {film for film, _ in data["viewings"]}
+    data = {**data, "films": [f if i in seen_films else {**f, "credits": {"cast": f["credits"].get("cast", [])}}
+                              for i, f in enumerate(data["films"])]}
     count = defaultdict(set)
     for i, film in enumerate(data["films"]):
         for role in roles:
             for person, _ in film["credits"].get(role, []):
                 count[person].add(i)
-    keep = {p for p, seen in count.items() if len(seen) > 1}
-    films = [{**f, "credits": {r: [c for c in f["credits"].get(r, []) if c[0] in keep] for r in roles},
+    keep = {p for p, seen in count.items() if len(seen) > 1 and seen & seen_films}
+    films = [{**f, "credits": {r: [c for c in f["credits"].get(r, []) if c[0] in keep] for r in roles if f["credits"].get(r)},
               "known": bool(f["credits"].get("cast"))} for f in data["films"]]
     return {**data, "films": films, "people": {p: data["people"][p] for p in keep}}
 
@@ -136,6 +143,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("export", help="Letterboxd export: the .zip, or its unpacked folder")
     ap.add_argument("-o", "--out", default=ROOT / "site/index.html", type=Path)
+    ap.add_argument("--watchlist", action="store_true",
+                    help="add a page of films from your watchlist that would extend your current chain")
     ap.add_argument("--no-imdb", action="store_true", help="skip IMDb's 1.1 GB download; casts will be thinner")
     ap.add_argument("--refresh", action="store_true", help="fetch credits again even if cached")
     args = ap.parse_args()
@@ -143,12 +152,16 @@ def main():
     cache = ROOT / "cache"
     cache.mkdir(exist_ok=True)
     films, viewings = letterboxd.load(args.export)
-    print(f"{len(viewings)} viewings of {len(films)} films. Matching films...")
+    waiting = letterboxd.watchlist(args.export) if args.watchlist else {}
+    print(f"{len(viewings)} viewings of {len(films)} films"
+          + (f", {len(waiting)} on the watchlist" if args.watchlist else "") + ". Matching films...")
+    for key, link in waiting.items():  # diary films stay first
+        films[key] = films.get(key) or link
     overrides = json.loads((ROOT / "overrides.json").read_text())
     matches = match(films, cache, overrides)
     print("Fetching credits (first run downloads about 1.1 GB from IMDb)..." if not args.no_imdb
           else "Fetching credits...")
-    data = assemble(films, viewings, matches, *credits_and_series(matches, cache, not args.no_imdb, args.refresh))
+    data = assemble(films, viewings, matches, *credits_and_series(matches, cache, not args.no_imdb, args.refresh), waiting)
     (cache / "data.json").write_text(json.dumps(data, ensure_ascii=False))
     for film in data["films"]:
         if not film["credits"].get("cast"):

@@ -15,6 +15,8 @@ the order you watched, and draws them on one web page.
 - **Actor streaks.** One actor who kept turning up, searchable by actor or film.
 - **Same person, different job.** Acted in one film, directed the next.
 - **Diary map.** Every viewing as a dot, with arcs joining connected films.
+- **What to watch next** (optional). Films from your watchlist that would make your current chain
+  longer.
 
 Three controls change the results as you click:
 
@@ -48,6 +50,7 @@ watched are left out.
 
 | Option | What it does |
 |---|---|
+| `--watchlist` | Adds the "What to watch next" view, using the watchlist in your export |
 | `--no-imdb` | Skips IMDb's 1.1 GB download. Faster, but casts are thinner, so you get fewer links |
 | `--refresh` | Downloads and fetches credits again. Otherwise they are reused from `cache/` |
 | `-o FILE` | Writes the page somewhere else |
@@ -56,7 +59,8 @@ watched are left out.
 
 Your export, the cache and the finished page are git-ignored. The build sends Letterboxd's
 and Wikidata's servers the films it needs to look up, but not your name, ratings or dates.
-The finished page does contain your film titles and watch dates, so keep that in mind before
+With `--watchlist` that includes the films on your watchlist.
+The finished page does contain your film titles and watch dates, and your watchlist if you asked for it, so keep that in mind before
 sharing it.
 
 ## How it works
@@ -99,6 +103,10 @@ found in the browser by `web/streaks.js`, which is why the controls respond inst
   the credit. The other actors two films share are
   still listed, and may show up more than once. In a long marathon of one franchise there are too many
   combinations to try them all, so the chain may not be the very longest: usually it is or is one film short, occasionally more.
+- The current chain, in "What to watch next", is the longest one a new film could still link to. It
+  is worked out separately for 0, 1, 2 and 3 films in between, as if you watched the new film on a
+  later day than everything in your diary. Films that would only continue a shorter chain are listed
+  below the rest.
 - Switched-job links look up to 10 films apart, because they are rare. They leave out pairs where
   the person repeats a job, and credits such as "characters created by" or "based on the novel by".
 
