@@ -148,6 +148,23 @@ def add_reachable(data, matches, cache, refresh):
     return {**data, "films": films}
 
 
+def add_known(data, cache, refresh):
+    """Add titles of well-known films, so the page can tell "does not connect" from "never heard of it".
+
+    [title, year], plus the Letterboxd slug where web/app.js could not work it out from the title.
+    """
+    store = cache / "known.json"
+    if refresh or not store.exists():
+        store.write_text(json.dumps(wikidata.fetch_known_films()))
+    have = {f["slug"] for f in data["films"]}
+    return {**data, "known": [[title, year] if slug == plain_slug(title) else [title, year, slug]
+                              for title, year, slug in json.loads(store.read_text()) if slug not in have]}
+
+
+def plain_slug(title):
+    return re.sub(r"[^a-z0-9]+", "-", re.sub(r"['.]", "", title.lower())).strip("-") if title.isascii() else None
+
+
 def trim(data, roles):
     """Keep only what the page draws: chosen roles, and people who can link two films.
 
@@ -202,7 +219,7 @@ def main():
           else "Fetching credits...")
     data = assemble(films, viewings, matches, *credits_and_series(matches, cache, not args.no_imdb, args.refresh), waiting)
     if args.watchlist:
-        data = add_reachable(data, matches, cache, args.refresh)
+        data = add_known(add_reachable(data, matches, cache, args.refresh), cache, args.refresh)
     (cache / "data.json").write_text(json.dumps(data, ensure_ascii=False))
     for film in data["films"][:len(films)]:
         if not film["credits"].get("cast"):

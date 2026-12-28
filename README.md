@@ -109,7 +109,8 @@ found in the browser by `web/streaks.js`, which is why the controls respond inst
   later day than everything in your diary. Films that would only continue a shorter chain are listed
   below the rest.
 - "Check any film" knows your own films plus every film Wikidata lists for the actors in your last few
-  diary films. Anything it doesn't know probably doesn't connect, though Wikidata can miss small parts.
+  diary films, though Wikidata can miss small parts. It also has the titles of about 22,000 well-known
+  films, so it can tell a film that doesn't connect from a title it doesn't recognise.
 - Switched-job links look up to 10 films apart, because they are rare. They leave out pairs where
   the person repeats a job, and credits such as "characters created by" or "based on the novel by".
 

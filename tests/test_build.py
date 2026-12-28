@@ -114,6 +114,17 @@ class Build(unittest.TestCase):
         self.assertEqual([(f["title"], f["series"]) for f in out["films"]],
                          [("Hero", ["title:hero"]), ("Known", []), ("Hero 2", ["title:hero"]), ("Other", ["S"])])
 
+    def test_known_films_skip_ones_already_there_and_slugs_the_page_can_guess(self):
+        found = [["Here", 2000, "here"], ["Alita: Battle Angel", 2019, "alita-battle-angel"], ["Hit & Run", 2012, "hit-run-2012"],
+                 ["Amélie", 2001, "amelie"], ["Ocean's 11", 1960, "oceans-11"]]
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(build.wikidata, "fetch_known_films", return_value=found) as fetch:
+            for _ in range(2):
+                out = build.add_known({"films": [{"slug": "here"}]}, Path(d), False)
+            fetch.assert_called_once_with()
+        self.assertEqual(out["known"], [["Alita: Battle Angel", 2019], ["Hit & Run", 2012, "hit-run-2012"],
+                                        ["Amélie", 2001, "amelie"], ["Ocean's 11", 1960]])
+
     def test_titles_cannot_break_out_of_the_page(self):
         page = build.render({"films": [{"title": "</script><b>"}], "people": {}, "viewings": []})
         self.assertNotIn("</script><b>", page)

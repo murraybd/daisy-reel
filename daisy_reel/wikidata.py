@@ -121,6 +121,26 @@ def fetch_films_with(people):
     return {qid: {**films[qid], "people": sorted(films[qid]["people"])} for qid in sorted(films)}
 
 
+# How many Wikipedias and sister sites cover a film, in bands small enough to query. 12 or more
+# is about 22,000 films, which takes in most that people have heard of.
+FAME = [(12, 13), (14, 16), (17, 23), (24, 999)]
+
+
+def fetch_known_films():
+    """[[title, year, slug]] of well-known films, best known first."""
+    def band(limits):
+        return sparql(
+            "SELECT ?slug ?n (SAMPLE(?e) AS ?en) (SAMPLE(?m) AS ?mul) (MIN(YEAR(?d)) AS ?y) "
+            f"{{?f wdt:P6127 ?slug; wikibase:sitelinks ?n. FILTER(?n>={limits[0]} && ?n<={limits[1]}) "
+            'OPTIONAL{?f wdt:P577 ?d} OPTIONAL{?f rdfs:label ?e FILTER(lang(?e)="en")} '
+            'OPTIONAL{?f rdfs:label ?m FILTER(lang(?m)="mul")}} GROUP BY ?f ?slug ?n')
+    with ThreadPoolExecutor(3) as pool:
+        rows = [row for rows in pool.map(band, FAME) for row in rows]
+    rows.sort(key=lambda r: (-int(r["n"]), r["slug"]))
+    return [[r.get("en") or r.get("mul"), int(r["y"]) if r.get("y") else None, r["slug"]]
+            for r in rows if r.get("en") or r.get("mul")]
+
+
 def fetch_series(qids):
     """{film qid: [series tag]}. Two films with a tag in common are the same series.
 

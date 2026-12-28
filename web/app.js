@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 {
 const data = JSON.parse(document.getElementById("data").textContent);
-const {films, people, viewings, watchlist = []} = data;
+const {films, people, viewings, watchlist = [], known = []} = data;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -152,32 +152,37 @@ function pickRows(picks, current) {
   }).join("");
 }
 
+// Well-known films that share nobody with the latest ones. Titles only, to answer a check.
+const strangers = known.map(([title, year, slug]) => ({title, year,
+  slug: slug || title.toLowerCase().replace(/['.]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}));
+
 // Why a film does not link with these settings, or what would make it link
 function whyNot(film, opts) {
+  const widest = NEXT_GAPS.at(-1), stranger = film >= films.length;
   const links = change => {
     const r = nextFilms({...data, watchlist: [film]}, {...opts, ...change});
     return r.longer.length + r.other.length > 0;
   };
-  const end = viewings.length, between = spacing([...viewings, [film, "next"]]);
-  const near = [...new Set(viewings.map((_, at) => at).filter(at => between(at, end) <= opts.gap).map(at => viewings[at][0]))];
+  const end = viewings.length, between = spacing([...viewings, [0, "next"]]);
+  const near = [...new Set(viewings.map((_, at) => at).filter(at => between(at, end) <= widest).map(at => viewings[at][0]))];
   if (near.includes(film)) return "You have only just watched this one.";
-  const wider = NEXT_GAPS.find(g => g > opts.gap && links({gap: g}));
+  const wider = !stranger && NEXT_GAPS.find(g => g > opts.gap && links({gap: g}));
   if (wider) return `Not with these settings, but it links if you allow ${plural(wider, "film")} in between.`;
-  if (opts.hideSeries && links({hideSeries: false})) return "It only links to films in its own series, which are hidden.";
+  if (!stranger && opts.hideSeries && links({gap: widest, hideSeries: false})) return "It only links to films in its own series, which are hidden.";
   return `No shared actor found with ${near.map(f => films[f].title).join(", ")}.`;
 }
 
 let checking = "";
 const CHECK_MAX = 8;
 function drawCheck(opts, current) {
-  const {exact, found} = findFilms(films, checking), shown = found.slice(0, CHECK_MAX);
+  const all = [...films, ...strangers], {exact, found} = findFilms(all, checking), shown = found.slice(0, CHECK_MAX);
   $("checknote").textContent = !checking ? "" : !found.length
-    ? `No link found for “${checking}”. This list holds your own films and every film found that shares an actor with your latest ones, so if the title is spelled right, it probably doesn’t connect.`
-    : exact ? "" : `No exact match for “${checking}”. ${found.length > shown.length ? `The first ${shown.length} of ${found.length} similar titles:` : "Similar titles:"}`;
+    ? `No film found called “${checking}”, so check the spelling. If it’s right, this is a less famous film, and it probably doesn’t connect: every film found that shares an actor with your latest ones is included here.`
+    : exact ? (found.length > shown.length ? `The first ${shown.length} of ${found.length} films with this title:` : "") : `No exact match for “${checking}”. ${found.length > shown.length ? `The first ${shown.length} of ${found.length} similar titles:` : "Similar titles:"}`;
   $("checked").innerHTML = shown.map(film => {
-    const r = nextFilms({...data, watchlist: [film]}, opts), picks = [...r.longer, ...r.other];
-    return picks.length ? pickRows(picks, current) : `<li><span class="count">No</span><span class="who">${titled(films[film])}<small>${
-      films[film].year || ""}</small></span><div class="link">${esc(whyNot(film, opts))}</div></li>`;
+    const r = film < films.length ? nextFilms({...data, watchlist: [film]}, opts) : {longer: [], other: []}, picks = [...r.longer, ...r.other];
+    return picks.length ? pickRows(picks, current) : `<li><span class="count">No</span><span class="who">${titled(all[film])}<small>${
+      all[film].year || ""}</small></span><div class="link">${esc(whyNot(film, opts))}</div></li>`;
   }).join("");
 }
 
