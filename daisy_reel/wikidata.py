@@ -105,6 +105,22 @@ def fetch_credits(qids):
                    r.get("en") or r.get("mul") or r["p"]) for r in rows)
 
 
+def fetch_films_with(people):
+    """{film qid: {"title", "year", "slug", "people"}}: every film on Letterboxd with any of these people in it."""
+    films = {}
+    for var, ids in (("nm", [json.dumps(p) for p in people if p.startswith("nm")]),
+                     ("p", [f"wd:{p}" for p in people if p.startswith("Q")])):
+        for r in batched(lambda v: f"SELECT DISTINCT ?f ?{var} ?slug ?en ?mul (YEAR(?d) AS ?y) {{VALUES ?{var} {{{v}}} "
+                                   f"{'?p wdt:P345 ?nm. ' if var == 'nm' else ''}?f wdt:P161|wdt:P725 ?p; wdt:P6127 ?slug. "
+                                   f"OPTIONAL{{?f wdt:P577 ?d}} {_label('f')}}}", ids):
+            film = films.setdefault(r["f"], {"title": r.get("en") or r.get("mul") or r["slug"].replace("-", " ").title(),
+                                             "year": None, "slug": r["slug"], "people": set()})
+            film["people"].add(r[var])
+            if r.get("y"):
+                film["year"] = min(film["year"] or 9999, int(r["y"]))  # later dates are other countries
+    return {qid: {**films[qid], "people": sorted(films[qid]["people"])} for qid in sorted(films)}
+
+
 def fetch_series(qids):
     """{film qid: [series tag]}. Two films with a tag in common are the same series.
 

@@ -152,6 +152,35 @@ function pickRows(picks, current) {
   }).join("");
 }
 
+// Why a film does not link with these settings, or what would make it link
+function whyNot(film, opts) {
+  const links = change => {
+    const r = nextFilms({...data, watchlist: [film]}, {...opts, ...change});
+    return r.longer.length + r.other.length > 0;
+  };
+  const end = viewings.length, between = spacing([...viewings, [film, "next"]]);
+  const near = [...new Set(viewings.map((_, at) => at).filter(at => between(at, end) <= opts.gap).map(at => viewings[at][0]))];
+  if (near.includes(film)) return "You have only just watched this one.";
+  const wider = NEXT_GAPS.find(g => g > opts.gap && links({gap: g}));
+  if (wider) return `Not with these settings, but it links if you allow ${plural(wider, "film")} in between.`;
+  if (opts.hideSeries && links({hideSeries: false})) return "It only links to films in its own series, which are hidden.";
+  return `No shared actor found with ${near.map(f => films[f].title).join(", ")}.`;
+}
+
+let checking = "";
+const CHECK_MAX = 8;
+function drawCheck(opts, current) {
+  const {exact, found} = findFilms(films, checking), shown = found.slice(0, CHECK_MAX);
+  $("checknote").textContent = !checking ? "" : !found.length
+    ? `No link found for “${checking}”. This list holds your own films and every film found that shares an actor with your latest ones, so if the title is spelled right, it probably doesn’t connect.`
+    : exact ? "" : `No exact match for “${checking}”. ${found.length > shown.length ? `The first ${shown.length} of ${found.length} similar titles:` : "Similar titles:"}`;
+  $("checked").innerHTML = shown.map(film => {
+    const r = nextFilms({...data, watchlist: [film]}, opts), picks = [...r.longer, ...r.other];
+    return picks.length ? pickRows(picks, current) : `<li><span class="count">No</span><span class="who">${titled(films[film])}<small>${
+      films[film].year || ""}</small></span><div class="link">${esc(whyNot(film, opts))}</div></li>`;
+  }).join("");
+}
+
 function updateNext(opts) {
   const noRepeat = state.repeats !== "allow", gap = state.nextGap;
   const byGap = new Map(NEXT_GAPS.map(g => [g, nextFilms(data, {...opts, gap: g, noRepeat})]));
@@ -171,6 +200,7 @@ function updateNext(opts) {
   $("other").innerHTML = pickRows(other, current);
   $("longerwrap").hidden = !longer.length;
   $("otherwrap").hidden = !other.length;
+  drawCheck({...opts, gap, noRepeat}, current);
   drawSpoilers();
 }
 
@@ -217,6 +247,11 @@ $("nextview").addEventListener("click", e => {
   peeked.add(+button.dataset.film);
   drawSpoilers();
   button.previousElementSibling.querySelector("a")?.focus();
+});
+$("checkform").addEventListener("submit", e => {
+  e.preventDefault();
+  checking = $("check").value.trim();
+  update();
 });
 $("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
 $("find").addEventListener("input", () => { showAll = false; drawRows(); });

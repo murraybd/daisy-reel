@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import build
 from daisy_reel import imdb, letterboxd
@@ -92,6 +93,26 @@ class Build(unittest.TestCase):
         self.assertEqual(data["people"], {"x": "X"})
         self.assertEqual([f["credits"] for f in data["films"]], [{"cast": [["x", ""]]}, {"cast": [["x", ""]]}, {"cast": []}])
         self.assertTrue(data["films"][2]["known"])
+
+    def test_recent_counts_a_day_as_side_by_side_but_not_a_bulk_import(self):
+        self.assertEqual(build.recent([[0, "1"], [1, "2"], [2, "2"], [3, "3"]], gap=1), {1, 2, 3})
+        self.assertEqual(build.recent([[i, "1"] for i in range(9)], gap=1), {7, 8})
+
+    def test_reachable_films_join_without_repeating_known_ones(self):
+        film = lambda title, slug, people, series=(): {"title": title, "year": 2000, "slug": slug, "series": list(series),
+                                                       "credits": {"cast": [[p, ""] for p in people]}}
+        data = {"films": [film("Hero", "hero", ["nm1"]), film("Known", "known", ["nm1"])], "people": {"nm1": "One"},
+                "viewings": [[0, "2020-01-01"]], "watchlist": [1]}
+        found = {q: {"title": t, "year": 2001, "slug": s, "people": ["nm1"]}
+                 for q, t, s in (("Q2", "Known", "known"), ("Q3", "Hero 2", "hero-2"), ("Q4", "Other", "other"))}
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(build.wikidata, "fetch_films_with", return_value=found) as fetch, \
+                mock.patch.object(build.wikidata, "fetch_series", return_value={"Q4": ["S"]}):
+            for _ in range(2):  # the second time comes from the cache
+                out = build.add_reachable(data, {"k": {"slug": "hero", "qid": "Q1"}}, Path(d), False)
+            fetch.assert_called_once_with(["nm1"])
+        self.assertEqual([(f["title"], f["series"]) for f in out["films"]],
+                         [("Hero", ["title:hero"]), ("Known", []), ("Hero 2", ["title:hero"]), ("Other", ["S"])])
 
     def test_titles_cannot_break_out_of_the_page(self):
         page = build.render({"films": [{"title": "</script><b>"}], "people": {}, "viewings": []})

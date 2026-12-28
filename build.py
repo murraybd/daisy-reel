@@ -9,7 +9,7 @@ import argparse
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -109,10 +109,49 @@ def assemble(films, viewings, matches, wd, series, billed, watchlist=()):
             "watchlist": [index[key] for key in watchlist]}
 
 
+def recent(viewings, gap=3):
+    """The films a new one could link to with up to `gap` films in between, as web/streaks.js counts them."""
+    dates = [date for _, date in viewings]
+    size = Counter(dates)
+    return {film for at, (film, date) in enumerate(viewings)
+            if at >= len(dates) - gap - 1 or (size[date] <= 6 and sum(d > date for d in dates) <= gap)}
+
+
+def add_reachable(data, matches, cache, refresh):
+    """Add every other film that shares an actor with a recent one, so the page can check any title."""
+    near = sorted(recent(data["viewings"]))
+    people = sorted({p for i in near for p, _ in data["films"][i]["credits"].get("cast", [])})
+    qids = {m["slug"]: m["qid"] for m in matches.values() if m.get("slug") and m.get("qid")}
+    near_qids = {i: qids.get(data["films"][i]["slug"]) for i in near}
+    store = cache / "reachable.json"
+    signature = [CREDITS_VERSION, people, sorted(filter(None, near_qids.values()))]
+    saved = json.loads(store.read_text()) if store.exists() and not refresh else {}
+    if saved.get("signature") != signature:
+        found = wikidata.fetch_films_with(people)
+        series = wikidata.fetch_series(sorted({*found, *signature[2]}))
+        saved = {"signature": signature, "films": found, "series": series}
+        store.write_text(json.dumps(saved))
+    films, have = list(data["films"]), {f["slug"] for f in data["films"]}
+    for i, qid in near_qids.items():  # adds direct sequels that are not in the diary
+        films[i] = {**films[i], "series": sorted({*films[i]["series"], *saved["series"].get(qid, [])})}
+    for qid, film in saved["films"].items():
+        if film["slug"] in have:
+            continue
+        tags = set(saved["series"].get(qid, []))
+        for i in near:  # as in assemble, matching titles only fill gaps
+            if title_stem(films[i]["title"]) == title_stem(film["title"]) and not (tags and films[i]["series"]):
+                stem = "title:" + title_stem(film["title"])
+                tags.add(stem)
+                films[i] = {**films[i], "series": sorted({*films[i]["series"], stem})}
+        films.append({"title": film["title"], "year": film["year"], "slug": film["slug"], "series": sorted(tags),
+                      "credits": {"cast": [[p, ""] for p in film["people"]]}})
+    return {**data, "films": films}
+
+
 def trim(data, roles):
     """Keep only what the page draws: chosen roles, and people who can link two films.
 
-    Films that are only on the watchlist need just their cast, and never link to each other.
+    Films outside the diary need just their cast, and never link to each other.
     """
     seen_films = {film for film, _ in data["viewings"]}
     data = {**data, "films": [f if i in seen_films else {**f, "credits": {"cast": f["credits"].get("cast", [])}}
@@ -144,7 +183,7 @@ def main():
     ap.add_argument("export", help="Letterboxd export: the .zip, or its unpacked folder")
     ap.add_argument("-o", "--out", default=ROOT / "site/index.html", type=Path)
     ap.add_argument("--watchlist", action="store_true",
-                    help="add a page of films from your watchlist that would extend your current chain")
+                    help="add a view of what to watch next to extend your current chain, from your watchlist or any film")
     ap.add_argument("--no-imdb", action="store_true", help="skip IMDb's 1.1 GB download; casts will be thinner")
     ap.add_argument("--refresh", action="store_true", help="fetch credits again even if cached")
     args = ap.parse_args()
@@ -162,8 +201,10 @@ def main():
     print("Fetching credits (first run downloads about 1.1 GB from IMDb)..." if not args.no_imdb
           else "Fetching credits...")
     data = assemble(films, viewings, matches, *credits_and_series(matches, cache, not args.no_imdb, args.refresh), waiting)
+    if args.watchlist:
+        data = add_reachable(data, matches, cache, args.refresh)
     (cache / "data.json").write_text(json.dumps(data, ensure_ascii=False))
-    for film in data["films"]:
+    for film in data["films"][:len(films)]:
         if not film["credits"].get("cast"):
             print(f"  no cast found: {film['title']} ({film['year']}), slug {film['slug']}", file=sys.stderr)
     args.out.parent.mkdir(parents=True, exist_ok=True)

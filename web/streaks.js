@@ -271,4 +271,18 @@ function crossings({films, viewings}, {gap, hideSeries}) {
   return [...found.values()].sort((x, y) => x.apart - y.apart || y.to - x.to);
 }
 
-if (typeof module !== "undefined") module.exports = {personStreaks, links, chains, nextFilms, crossings, byDay, spacing, groupBySeries};
+// Films matching a typed title: exact matches if there are any, otherwise titles containing it.
+// Case, accents, punctuation and a leading "the" are ignored, and a year may follow the title.
+const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/&/g, " and ")
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(the|an?) (?=.)/, "");
+function findFilms(films, text) {
+  const q = plain(text);
+  if (!q) return {exact: true, found: []};
+  const names = films.map(f => [plain(f.title), plain((f.slug || "").replace(/-\d{4}(-\d)?$/, ""))]);
+  const pick = test => films.map((_, i) => i).filter(i => names[i].some(name => name && test(name, i)));
+  const exact = pick((name, i) => name === q || `${name} ${films[i].year}` === q);
+  if (exact.length) return {exact: true, found: exact};
+  return {exact: false, found: q.length < 3 ? [] : pick(name => ` ${name}`.includes(` ${q}`))};
+}
+
+if (typeof module !== "undefined") module.exports = {personStreaks, links, chains, nextFilms, findFilms, crossings, byDay, spacing, groupBySeries};

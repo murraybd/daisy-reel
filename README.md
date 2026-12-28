@@ -17,7 +17,7 @@ the order you watched, and draws them on one web page.
 - **Diary map.** Every viewing as a dot, with arcs joining connected films.
 - **What to watch next** (optional). Films from your watchlist that would make your current chain
   longer. The actor who makes each link starts blurred, so you can still spot the
-  connection yourself.
+  connection yourself. You can also type in any film to see if it connects.
 
 Three controls change the results as you click:
 
@@ -51,7 +51,7 @@ watched are left out.
 
 | Option | What it does |
 |---|---|
-| `--watchlist` | Adds the "What to watch next" view, using the watchlist in your export |
+| `--watchlist` | Adds the "What to watch next" view, with suggestions from the watchlist in your export and a box to check any other film |
 | `--no-imdb` | Skips IMDb's 1.1 GB download. Faster, but casts are thinner, so you get fewer links |
 | `--refresh` | Downloads and fetches credits again. Otherwise they are reused from `cache/` |
 | `-o FILE` | Writes the page somewhere else |
@@ -108,6 +108,8 @@ found in the browser by `web/streaks.js`, which is why the controls respond inst
   is worked out separately for 0, 1, 2 and 3 films in between, as if you watched the new film on a
   later day than everything in your diary. Films that would only continue a shorter chain are listed
   below the rest.
+- "Check any film" knows your own films plus every film Wikidata lists for the actors in your last few
+  diary films. Anything it doesn't know probably doesn't connect, though Wikidata can miss small parts.
 - Switched-job links look up to 10 films apart, because they are rare. They leave out pairs where
   the person repeats a job, and credits such as "characters created by" or "based on the novel by".
 

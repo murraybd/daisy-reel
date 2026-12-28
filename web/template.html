@@ -89,6 +89,13 @@ footer{color:var(--soft);font-size:14px}
   <ol class="chain" id="top"></ol>
 </section>
 <div id="nextview" hidden>
+<section class="band">
+  <h2>Check any film</h2>
+  <p>Thinking of something else? Enter a film to see if it connects. The big number is how long your chain would be.</p>
+  <form class="tools" id="checkform"><input type="search" id="check" placeholder="Film title" aria-label="Film title" autocomplete="off"><button type="submit" id="checkgo">Check</button></form>
+  <p id="checknote" role="status"></p>
+  <ol class="rows small" id="checked"></ol>
+</section>
 <section class="band" id="longerwrap">
   <h2>Watch one of these next</h2>
   <p id="nextrule"></p>

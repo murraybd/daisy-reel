@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Brian Murray
 // SPDX-License-Identifier: GPL-3.0-or-later
 const test = require("node:test"), assert = require("node:assert");
-const {personStreaks, links, chains, nextFilms, crossings} = require("../web/streaks.js");
+const {personStreaks, links, chains, nextFilms, findFilms, crossings} = require("../web/streaks.js");
 
 // "A:x,y@s" is film A with actors x and y in series s; a repeated title is a rewatch
 function diary(...specs) {
@@ -143,6 +143,21 @@ test("next film: an actor is freed by crediting an earlier link to somebody else
 test("next film counts same-day films as side by side", () => {
   const d = onDays(diary("A:x", "B", "N:x"), 1, 1, 2);
   assert.deepEqual(next(d, 2).longer, ["N2"]);
+});
+test("finding a typed film", () => {
+  const films = [["The Rock", 1996, "the-rock"], ["Amélie", 2001, "amelie"], ["Frankenstein", 1931, "frankenstein-1931"],
+    ["Frankenstein", 2025, "frankenstein-2025"], ["Rocky", 1976, "rocky"], ["Se7en", 1995, "seven-1995"], ["It", 2017, "it-2017"]]
+    .map(([title, year, slug]) => ({title, year, slug}));
+  const find = text => { const r = findFilms(films, text); return [r.exact, r.found]; };
+  assert.deepEqual(find("rock"), [true, [0]]);
+  assert.deepEqual(find("AMELIE"), [true, [1]]);
+  assert.deepEqual(find("Frankenstein"), [true, [2, 3]]);
+  assert.deepEqual(find("frankenstein (2025)"), [true, [3]]);
+  assert.deepEqual(find("seven"), [true, [5]]);
+  assert.deepEqual(find("it"), [true, [6]]);
+  assert.deepEqual(find("franken"), [false, [2, 3]]);
+  assert.deepEqual(find("zzz"), [false, []]);
+  assert.deepEqual(find("  "), [true, []]);
 });
 test("crossing needs a different job, and respects gap and series", () => {
   const d = diary("A:x@m", "B", "C@m");
