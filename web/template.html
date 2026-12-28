@@ -22,6 +22,8 @@ p{margin:.5em 0;max-width:66ch}
 .top nav{display:flex;flex-wrap:wrap;gap:0 20px}.top nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.top nav a:hover{background:var(--black);color:#fff}.top nav [aria-current]{text-decoration-thickness:5px}
 .opts small{display:block;font-weight:400;font-size:13px}.opts label span{text-align:center;padding:5px 0;line-height:1.25}
 .rows details{margin-top:10px}.rows summary{cursor:pointer;min-height:32px;font-size:15px}.rows details .chain{margin-top:8px}
+.spoil{position:relative;display:inline-block;max-width:100%}.veil[inert]{filter:blur(8px)}.veil{display:inline-block}
+.peek{position:absolute;inset:-6px;min-height:0;padding:0;border:0;background:none}.peek:hover{outline:2px solid var(--red)}
 .filters{display:flex;flex-wrap:wrap;gap:14px 32px;margin-block:22px 26px}
 fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:650}
 .opts{display:flex;background:#fff;border:2px solid var(--black)}
@@ -80,6 +82,9 @@ footer{color:var(--soft);font-size:14px}
     <fieldset><legend>Same actor twice in a chain</legend><div class="opts" id="repeat">
       <label><input type="radio" name="repeat" id="r-never" value="never">No repeats</label>
       <label><input type="radio" name="repeat" id="r-allow" value="allow">Allow repeats</label></div></fieldset>
+    <fieldset id="spoilwrap" hidden><legend>Suggestions</legend><div class="opts" id="spoil">
+      <label><input type="radio" name="spoil" id="p-hide" value="hide">Blur</label>
+      <label><input type="radio" name="spoil" id="p-show" value="show">Show all</label></div></fieldset>
   </div>
   <ol class="chain" id="top"></ol>
 </section>

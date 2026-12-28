@@ -21,7 +21,7 @@ const linked = (ids, max) => ids.slice(0, max).map(who).join(", ") + (ids.length
 const dayGroups = byDay(viewings);
 const GAPS = [0, 1, 2, 3, 5, 10], NEXT_GAPS = GAPS.slice(0, 4), PAGE = 12, CROSS_GAP = 10;
 
-let state = {series: "hide", gap: 1, nextGap: 1, repeats: "never", sort: "long"};
+let state = {series: "hide", gap: 1, nextGap: 1, spoilers: "hide", repeats: "never", sort: "long"};
 try { state = {...state, ...JSON.parse(localStorage.getItem("daisy-reel") || "{}")}; } catch {}
 if (!GAPS.includes(state.gap)) state.gap = 1;
 if (!NEXT_GAPS.includes(state.nextGap)) state.nextGap = 1;
@@ -36,6 +36,7 @@ const drawGaps = (gaps, chosen, note = () => "") => {
 };
 $(state.series === "show" ? "s-show" : "s-hide").checked = true;
 $(state.repeats === "allow" ? "r-allow" : "r-never").checked = true;
+$(state.spoilers === "show" ? "p-show" : "p-hide").checked = true;
 $("sort").value = state.sort;
 
 const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<div class="join">${who(c.joins[i - 1][0])}${
@@ -125,6 +126,17 @@ function tip(e) {
   box.style.top = (e.clientY + box.offsetHeight + 24 > innerHeight ? e.clientY - box.offsetHeight - 12 : e.clientY + 16) + "px";
 }
 
+// Suggestions start blurred, films and actors separately, so a film can be picked without giving
+// away the link. Blurred text is inert: no clicking, searching or reading aloud until it is shown.
+const peeked = new Set();
+const veil = (html, ...needs) => `<span class="veil" data-needs="${esc(needs.join(" "))}" inert>${html}</span>`;
+const spoiler = (html, key, label) => `<span class="spoil">${veil(html, key)}<button type="button" class="peek" data-key="${esc(key)}" aria-label="${label}" title="${label}"></button></span>`;
+function drawSpoilers() {
+  const shown = key => state.spoilers === "show" || peeked.has(key);
+  for (const el of $("nextview").querySelectorAll(".veil")) el.inert = !el.dataset.needs.split(" ").every(shown);
+  for (const el of $("nextview").querySelectorAll(".peek")) el.hidden = shown(el.dataset.key);
+}
+
 // Watchlist films that make the same link to the same chain share a row
 function pickRows(picks, current) {
   const key = c => JSON.stringify([c.positions, c.joins.map(j => j[0])]), rows = new Map();
@@ -137,12 +149,14 @@ function pickRows(picks, current) {
   return [...rows.values()].map(({person, last, length, films: list}) => {
     const units = list.map(({film, also}) => {
       const part = (films[film].credits.cast.find(c => c[0] === person) || [])[1];
-      const notes = [films[film].year, part && `as ${esc(part)}`, also.length && `also with ${linked(also, 2)}`];
-      return `<span class="unit">${titled(films[film])}<small>${notes.filter(Boolean).join(", ")}</small></span>`;
+      const notes = [part && `as ${esc(part)}`, also.length && `also with ${linked(also, 2)}`].filter(Boolean).join(", ");
+      const filmKey = "film:" + film, year = films[film].year;
+      return `<span class="unit">${spoiler(titled(films[film]) + (year ? ` (${year})` : ""), filmKey, "Show this film")}<small>${
+        notes && veil(notes, filmKey, "link:" + person)}</small></span>`;
     }).join("");
     const chain = last.positions.length > 1 && key(last) !== key(current)
       ? `<details><summary>The chain this continues</summary><ol class="chain">${chainHTML(last)}</ol></details>` : "";
-    return `<li><span class="count">${length}</span><span class="who">${who(person)}<small>from ${
+    return `<li><span class="count">${length}</span><span class="who">${spoiler(who(person), "link:" + person, "Show who makes the link")}<small>from ${
       titled(filmAt(last.positions.at(-1)))}</small></span><div><div class="units">${units}</div>${chain}</div></li>`;
   }).join("");
 }
@@ -159,12 +173,14 @@ function updateNext(opts) {
     ` The number under each choice below is how many of the ${watchlist.length} films on your watchlist would make the chain longer.${
     noRepeat ? " Each link in a chain is a different actor." : ""}`;
   $("top").innerHTML = chainHTML(current);
-  $("nextrule").textContent = gap ? `Each one links to a film you watched with no more than ${plural(gap, "other film")} in between.`
-    : "Each one links to a film from the last day in your diary.";
+  $("nextrule").textContent = (gap ? `Each one links to a film you watched with no more than ${plural(gap, "other film")} in between.`
+    : "Each one links to a film from the last day in your diary.") +
+    (state.spoilers === "show" ? "" : " They are blurred so you can still find connections yourself. Click or tap a film to see what it is, or a name to see who makes the link.");
   $("longer").innerHTML = pickRows(longer, current);
   $("other").innerHTML = pickRows(other, current);
   $("longerwrap").hidden = !longer.length;
   $("otherwrap").hidden = !other.length;
+  drawSpoilers();
 }
 
 function update() {
@@ -172,6 +188,7 @@ function update() {
   try { localStorage.setItem("daisy-reel", JSON.stringify(state)); } catch {}
   $("nextview").hidden = !next;
   $("diaryview").hidden = next;
+  $("spoilwrap").hidden = !next;
   $("tip").hidden = true;
   for (const [id, on] of [["n-next", next], ["n-diary", !next]]) on ? $(id).setAttribute("aria-current", "page") : $(id).removeAttribute("aria-current");
   drawFoot(next ? watchlist : inDiary);
@@ -202,6 +219,14 @@ function update() {
 $("series").addEventListener("change", e => { state.series = e.target.value; update(); });
 $("gaps").addEventListener("change", e => { state[onNext() ? "nextGap" : "gap"] = +e.target.value; update(); });
 $("repeat").addEventListener("change", e => { state.repeats = e.target.value; update(); });
+$("spoil").addEventListener("change", e => { state.spoilers = e.target.value; peeked.clear(); update(); });
+$("nextview").addEventListener("click", e => {
+  const button = e.target.closest(".peek");
+  if (!button) return;
+  peeked.add(button.dataset.key);
+  drawSpoilers();
+  button.previousElementSibling.querySelector("a")?.focus();
+});
 $("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
 $("find").addEventListener("input", () => { showAll = false; drawRows(); });
 $("all").addEventListener("click", () => { showAll = !showAll; drawRows(); });
